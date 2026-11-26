@@ -1,15 +1,14 @@
-use crate::gce::board::normal_board::NormalBoard;
-use crate::gce::board::types::{CastlingRights, Direction::*, Direction, Move, MoveType, Piece, PieceType};
+use crate::gce::board::normal_board::*;
+use crate::gce::board::types::*;
+use crate::gce::board::types::Square as Sq;
 
-const KING_MOVES: [&[u8]; 64] = [&[8, 9, 1], &[9, 10, 2, 0, 8], &[10, 11, 3, 1, 9], &[11, 12, 4, 2, 10], &[12, 13, 5, 3, 11], &[13, 14, 6, 4, 12], &[14, 15, 7, 5, 13], &[15, 6, 14], &[16, 17, 9, 1, 0], &[17, 18, 10, 2, 1, 0, 8, 16], &[18, 19, 11, 3, 2, 1, 9, 17], &[19, 20, 12, 4, 3, 2, 10, 18], &[20, 21, 13, 5, 4, 3, 11, 19], &[21, 22, 14, 6, 5, 4, 12, 20], &[22, 23, 15, 7, 6, 5, 13, 21], &[23, 7, 6, 14, 22], &[24, 25, 17, 9, 8], &[25, 26, 18, 10, 9, 8, 16, 24], &[26, 27, 19, 11, 10, 9, 17, 25], &[27, 28, 20, 12, 11, 10, 18, 26], &[28, 29, 21, 13, 12, 11, 19, 27], &[29, 30, 22, 14, 13, 12, 20, 28], &[30, 31, 23, 15, 14, 13, 21, 29], &[31, 15, 14, 22, 30], &[32, 33, 25, 17, 16], &[33, 34, 26, 18, 17, 16, 24, 32], &[34, 35, 27, 19, 18, 17, 25, 33], &[35, 36, 28, 20, 19, 18, 26, 34], &[36, 37, 29, 21, 20, 19, 27, 35], &[37, 38, 30, 22, 21, 20, 28, 36], &[38, 39, 31, 23, 22, 21, 29, 37], &[39, 23, 22, 30, 38], &[40, 41, 33, 25, 24], &[41, 42, 34, 26, 25, 24, 32, 40], &[42, 43, 35, 27, 26, 25, 33, 41], &[43, 44, 36, 28, 27, 26, 34, 42], &[44, 45, 37, 29, 28, 27, 35, 43], &[45, 46, 38, 30, 29, 28, 36, 44], &[46, 47, 39, 31, 30, 29, 37, 45], &[47, 31, 30, 38, 46], &[48, 49, 41, 33, 32], &[49, 50, 42, 34, 33, 32, 40, 48], &[50, 51, 43, 35, 34, 33, 41, 49], &[51, 52, 44, 36, 35, 34, 42, 50], &[52, 53, 45, 37, 36, 35, 43, 51], &[53, 54, 46, 38, 37, 36, 44, 52], &[54, 55, 47, 39, 38, 37, 45, 53], &[55, 39, 38, 46, 54], &[56, 57, 49, 41, 40], &[57, 58, 50, 42, 41, 40, 48, 56], &[58, 59, 51, 43, 42, 41, 49, 57], &[59, 60, 52, 44, 43, 42, 50, 58], &[60, 61, 53, 45, 44, 43, 51, 59], &[61, 62, 54, 46, 45, 44, 52, 60], &[62, 63, 55, 47, 46, 45, 53, 61], &[63, 47, 46, 54, 62], &[57, 49, 48], &[58, 50, 49, 48, 56], &[59, 51, 50, 49, 57], &[60, 52, 51, 50, 58], &[61, 53, 52, 51, 59], &[62, 54, 53, 52, 60], &[63, 55, 54, 53, 61], &[55, 54, 62]];
+const KING_MOVES: [&[Square]; 64] = [&[Sq::A2, Sq::B1, Sq::B2], &[Sq::A1, Sq::A2, Sq::B2, Sq::C1, Sq::C2], &[Sq::B1, Sq::B2, Sq::C2, Sq::D1, Sq::D2], &[Sq::C1, Sq::C2, Sq::D2, Sq::E1, Sq::E2], &[Sq::D1, Sq::D2, Sq::E2, Sq::F1, Sq::F2], &[Sq::E1, Sq::E2, Sq::F2, Sq::G1, Sq::G2], &[Sq::F1, Sq::F2, Sq::G2, Sq::H1, Sq::H2], &[Sq::G1, Sq::G2, Sq::H2], &[Sq::A1, Sq::A3, Sq::B1, Sq::B2, Sq::B3], &[Sq::A1, Sq::A2, Sq::A3, Sq::B1, Sq::B3, Sq::C1, Sq::C2, Sq::C3], &[Sq::B1, Sq::B2, Sq::B3, Sq::C1, Sq::C3, Sq::D1, Sq::D2, Sq::D3], &[Sq::C1, Sq::C2, Sq::C3, Sq::D1, Sq::D3, Sq::E1, Sq::E2, Sq::E3], &[Sq::D1, Sq::D2, Sq::D3, Sq::E1, Sq::E3, Sq::F1, Sq::F2, Sq::F3], &[Sq::E1, Sq::E2, Sq::E3, Sq::F1, Sq::F3, Sq::G1, Sq::G2, Sq::G3], &[Sq::F1, Sq::F2, Sq::F3, Sq::G1, Sq::G3, Sq::H1, Sq::H2, Sq::H3], &[Sq::G1, Sq::G2, Sq::G3, Sq::H1, Sq::H3], &[Sq::A2, Sq::A4, Sq::B2, Sq::B3, Sq::B4], &[Sq::A2, Sq::A3, Sq::A4, Sq::B2, Sq::B4, Sq::C2, Sq::C3, Sq::C4], &[Sq::B2, Sq::B3, Sq::B4, Sq::C2, Sq::C4, Sq::D2, Sq::D3, Sq::D4], &[Sq::C2, Sq::C3, Sq::C4, Sq::D2, Sq::D4, Sq::E2, Sq::E3, Sq::E4], &[Sq::D2, Sq::D3, Sq::D4, Sq::E2, Sq::E4, Sq::F2, Sq::F3, Sq::F4], &[Sq::E2, Sq::E3, Sq::E4, Sq::F2, Sq::F4, Sq::G2, Sq::G3, Sq::G4], &[Sq::F2, Sq::F3, Sq::F4, Sq::G2, Sq::G4, Sq::H2, Sq::H3, Sq::H4], &[Sq::G2, Sq::G3, Sq::G4, Sq::H2, Sq::H4], &[Sq::A3, Sq::A5, Sq::B3, Sq::B4, Sq::B5], &[Sq::A3, Sq::A4, Sq::A5, Sq::B3, Sq::B5, Sq::C3, Sq::C4, Sq::C5], &[Sq::B3, Sq::B4, Sq::B5, Sq::C3, Sq::C5, Sq::D3, Sq::D4, Sq::D5], &[Sq::C3, Sq::C4, Sq::C5, Sq::D3, Sq::D5, Sq::E3, Sq::E4, Sq::E5], &[Sq::D3, Sq::D4, Sq::D5, Sq::E3, Sq::E5, Sq::F3, Sq::F4, Sq::F5], &[Sq::E3, Sq::E4, Sq::E5, Sq::F3, Sq::F5, Sq::G3, Sq::G4, Sq::G5], &[Sq::F3, Sq::F4, Sq::F5, Sq::G3, Sq::G5, Sq::H3, Sq::H4, Sq::H5], &[Sq::G3, Sq::G4, Sq::G5, Sq::H3, Sq::H5], &[Sq::A4, Sq::A6, Sq::B4, Sq::B5, Sq::B6], &[Sq::A4, Sq::A5, Sq::A6, Sq::B4, Sq::B6, Sq::C4, Sq::C5, Sq::C6], &[Sq::B4, Sq::B5, Sq::B6, Sq::C4, Sq::C6, Sq::D4, Sq::D5, Sq::D6], &[Sq::C4, Sq::C5, Sq::C6, Sq::D4, Sq::D6, Sq::E4, Sq::E5, Sq::E6], &[Sq::D4, Sq::D5, Sq::D6, Sq::E4, Sq::E6, Sq::F4, Sq::F5, Sq::F6], &[Sq::E4, Sq::E5, Sq::E6, Sq::F4, Sq::F6, Sq::G4, Sq::G5, Sq::G6], &[Sq::F4, Sq::F5, Sq::F6, Sq::G4, Sq::G6, Sq::H4, Sq::H5, Sq::H6], &[Sq::G4, Sq::G5, Sq::G6, Sq::H4, Sq::H6], &[Sq::A5, Sq::A7, Sq::B5, Sq::B6, Sq::B7], &[Sq::A5, Sq::A6, Sq::A7, Sq::B5, Sq::B7, Sq::C5, Sq::C6, Sq::C7], &[Sq::B5, Sq::B6, Sq::B7, Sq::C5, Sq::C7, Sq::D5, Sq::D6, Sq::D7], &[Sq::C5, Sq::C6, Sq::C7, Sq::D5, Sq::D7, Sq::E5, Sq::E6, Sq::E7], &[Sq::D5, Sq::D6, Sq::D7, Sq::E5, Sq::E7, Sq::F5, Sq::F6, Sq::F7], &[Sq::E5, Sq::E6, Sq::E7, Sq::F5, Sq::F7, Sq::G5, Sq::G6, Sq::G7], &[Sq::F5, Sq::F6, Sq::F7, Sq::G5, Sq::G7, Sq::H5, Sq::H6, Sq::H7], &[Sq::G5, Sq::G6, Sq::G7, Sq::H5, Sq::H7], &[Sq::A6, Sq::A8, Sq::B6, Sq::B7, Sq::B8], &[Sq::A6, Sq::A7, Sq::A8, Sq::B6, Sq::B8, Sq::C6, Sq::C7, Sq::C8], &[Sq::B6, Sq::B7, Sq::B8, Sq::C6, Sq::C8, Sq::D6, Sq::D7, Sq::D8], &[Sq::C6, Sq::C7, Sq::C8, Sq::D6, Sq::D8, Sq::E6, Sq::E7, Sq::E8], &[Sq::D6, Sq::D7, Sq::D8, Sq::E6, Sq::E8, Sq::F6, Sq::F7, Sq::F8], &[Sq::E6, Sq::E7, Sq::E8, Sq::F6, Sq::F8, Sq::G6, Sq::G7, Sq::G8], &[Sq::F6, Sq::F7, Sq::F8, Sq::G6, Sq::G8, Sq::H6, Sq::H7, Sq::H8], &[Sq::G6, Sq::G7, Sq::G8, Sq::H6, Sq::H8], &[Sq::A7, Sq::B7, Sq::B8], &[Sq::A7, Sq::A8, Sq::B7, Sq::C7, Sq::C8], &[Sq::B7, Sq::B8, Sq::C7, Sq::D7, Sq::D8], &[Sq::C7, Sq::C8, Sq::D7, Sq::E7, Sq::E8], &[Sq::D7, Sq::D8, Sq::E7, Sq::F7, Sq::F8], &[Sq::E7, Sq::E8, Sq::F7, Sq::G7, Sq::G8], &[Sq::F7, Sq::F8, Sq::G7, Sq::H7, Sq::H8], &[Sq::G7, Sq::G8, Sq::H7]];
 
-pub(crate) fn generate_king_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let king_orig = *board.get_sq_of((PieceType::King as u8) | side_to_move << 3).first().unwrap() as u8;
-    let queenside_rook = if side_to_move == 0 { 0 } else { 56 };
-    let kingside_rook = if side_to_move == 0 { 7 } else { 63 };
+pub(crate) fn generate_king_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    let king_orig = *board.get_sq_of( if side_to_move == Color::White {Piece::WKing} else {Piece::BKing} ).first().unwrap();
 
     // normal moves
-    for king_dest in KING_MOVES[king_orig as usize] {
+    for king_dest in KING_MOVES[king_orig.index()] {
         if move_dest_empty_or_capture(board, side_to_move, *king_dest) {
             move_list[*index] = Move::make_move(king_orig, *king_dest);
             *index += 1;
@@ -17,199 +16,231 @@ pub(crate) fn generate_king_moves(board: &NormalBoard, side_to_move: u8, move_li
     }
 
     // castling
-    if board.has_castle_right(CastlingRights::cr_rights(side_to_move, CastlingRights::AnyCastling as u8)) {
-        if board.has_castle_right(CastlingRights::cr_rights(side_to_move, CastlingRights::KingSide as u8)) { // Kingside
-            move_list[*index] = MoveType::Castling as u16 | Move::make_move(king_orig, kingside_rook);
-            *index += 1;
-        }
-        if board.has_castle_right(CastlingRights::cr_rights(side_to_move, CastlingRights::QueenSide as u8)) { // Queenside
-            move_list[*index] = MoveType::Castling as u16 | Move::make_move(king_orig, queenside_rook);
-            *index += 1;
+    let rights = board.get_castling_rights() as u8;
+    match side_to_move {
+        Color::White => {
+            if rights & (CastlingRights::WhiteOO as u8) == 0b0001 { // white kingside
+                 move_list[*index] = Move::make_move_castling(king_orig, Sq::F1);
+                *index += 1;
+            }
+            if rights & (CastlingRights::WhiteOOO as u8) == 0b0010 { // white queenside
+                 move_list[*index] = Move::make_move_castling(king_orig, Sq::C1);
+                *index += 1;
+            }
+        }, 
+        Color::Black => {
+            if rights & (CastlingRights::BlackOO as u8) == 0b0100 { // black kingside
+                 move_list[*index] = Move::make_move_castling(king_orig, Sq::F8);
+                *index += 1;
+            }
+            if rights & (CastlingRights::BlackOOO as u8) == 0b1000 { // black queenside
+                 move_list[*index] = Move::make_move_castling(king_orig, Sq::C8);
+                *index += 1;
+            }
         }
     }
 }
 
-pub(crate) fn generate_pawn_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let pawn_pos = board.get_sq_of((PieceType::Pawn as u8) | side_to_move << 3);
-    let direction = if side_to_move == 0 { North as u8 } else { South as u8 }; // directions pawn move for side
-    let prom_upper_bound = if side_to_move == 0 { 56 } else { 16 }; // promotion rank
-    let prom_lower_bound = if side_to_move == 0 { 47 } else { 7 }; // promotion rank
-    let two_upper_bound = if side_to_move == 0 { 16 } else { 56 }; // 2x move rank
-    let two_lower_bound = if side_to_move == 0 { 7 } else { 47 }; // 2x move rank
+pub(crate) fn generate_pawn_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    let pawn_pos;
+    let direction;
+    let prom_rank;
+    let two_move;
+    match side_to_move {
+        Color::White => {
+            pawn_pos = board.get_sq_of(Piece::WPawn);
+            direction = Direction::North;
+            prom_rank = Rank::Rank8;
+            two_move = Rank::Rank2;
+
+        }
+        Color::Black => {
+            pawn_pos = board.get_sq_of(Piece::BPawn);
+            direction = Direction::South;
+            prom_rank = Rank::Rank1;
+            two_move = Rank::Rank8;
+        }
+    }
     let mut pawn_dest;
+    let mut piece_at_dest;
     for pawn_orig in pawn_pos {
-        if prom_lower_bound < pawn_orig && pawn_orig < prom_upper_bound { // promotions
-            pawn_dest = pawn_orig + direction;
-            if board.at_sq(pawn_dest as u8) as u16 == Piece::NoPiece as u16 { // move forward
+        if pawn_orig.get_rank() == prom_rank { // promotions
+            pawn_dest = pawn_orig.add(direction);
+            if board.at_sq(pawn_dest) as u16 == Piece::NoPiece as u16 { // move forward
                 add_promotions(pawn_orig, pawn_dest, move_list, index);
             }
-            if pawn_orig & 0x7 != 7 { // right capture for white / left for black
-                pawn_dest = pawn_orig + direction + 1;
-                if Piece::color_of(board.at_sq(pawn_dest as u8)) != side_to_move {
+            if pawn_orig.get_file() != File::HFile { // right capture for white / left for black
+                pawn_dest = pawn_orig.add(direction).add(Direction::East);
+                piece_at_dest = board.at_sq(pawn_dest);
+
+                if piece_at_dest != Piece::NoPiece && piece_at_dest.color() != side_to_move {
                     add_promotions(pawn_orig, pawn_dest, move_list, index);
                 }
             }
-            if pawn_orig & 0x7 != 0 { // left capture for white / right for black
-                pawn_dest = pawn_orig + direction - 1;
-                if Piece::color_of(board.at_sq(pawn_dest as u8)) != side_to_move {
+            if pawn_orig.get_file() != File::AFile { // left capture for white / right for black
+                pawn_dest = pawn_orig.add(direction).add(Direction::West);
+                piece_at_dest = board.at_sq(pawn_dest);
+
+                if piece_at_dest != Piece::NoPiece && piece_at_dest.color() != side_to_move {
                     add_promotions(pawn_orig, pawn_dest, move_list, index);
                 }
             }
         } else { // not about to promote
-            pawn_dest = pawn_orig + direction;
-            if board.at_sq(pawn_dest) == Piece::NoPiece as u8 { // can move 1 forward
-                move_list[*index] = ((pawn_orig as u16) << 6) | (pawn_dest as u16);
+            pawn_dest = pawn_orig.add(direction);
+            piece_at_dest = board.at_sq(pawn_dest);
+            if piece_at_dest == Piece::NoPiece { // can move 1 forward
+                move_list[*index] = Move::make_move(pawn_orig, pawn_dest);
                 *index += 1;
-                if two_lower_bound < pawn_orig && pawn_orig < two_upper_bound { // are we on first pawn line
-                    pawn_dest += direction;
-                    if board.at_sq(pawn_dest) == Piece::NoPiece as u8 {
-                        move_list[*index] = ((pawn_orig as u16) << 6) | (pawn_dest as u16);
+                if pawn_orig.get_rank() == two_move { // are we on first pawn line
+                    pawn_dest = pawn_dest.add(direction);
+                    piece_at_dest = board.at_sq(pawn_dest);
+                    if board.at_sq(pawn_dest) == Piece::NoPiece {
+                        move_list[*index] = Move::make_move(pawn_orig, pawn_dest);
                         *index += 1;
                     }
                 }
             }
         }
     }
+
     let ep_sq = board.get_ep_sq();
-    if ep_sq != Piece::NoPiece as u8 { // pawn_dest acts as a origin here
-        if ep_sq & 0x7 != 7 { // left capture for white / right for black
-            pawn_dest = ep_sq - direction + 1;
-            if Piece::type_of(board.at_sq(pawn_dest)) == PieceType::Pawn as u8 {
-                add_en_passent(pawn_dest, ep_sq, move_list, index);
+    if ep_sq != Square::NONE { 
+        if ep_sq.get_file() != File::AFile { // right capture for white / left for black
+            pawn_dest = ep_sq.sub(direction).add(Direction::West); // pawn_dest acts as a origin here
+            if board.at_sq(pawn_dest).piecetype() == PieceType::Pawn {
+                move_list[*index] = Move::make_move_enpassant(pawn_dest, ep_sq);
+                *index += 1;
             }
-        } else if ep_sq & 0x7 != 0 { // only right capture for white / left for black
-            pawn_dest = ep_sq - direction - 1;
-            if Piece::type_of(board.at_sq(pawn_dest)) == PieceType::Pawn as u8 {
-                add_en_passent(pawn_dest, ep_sq, move_list, index);
-            }
-        }
-    }
-}
-
-fn add_promotions(pawn_orig: u8, pawn_dest: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    for piece in 0..=3 as u16 {
-        move_list[*index] = (MoveType::Promotion as u16) | (piece << 12) | ((pawn_orig as u16) << 6) | (pawn_dest as u16);
-        *index += 1;
-    }
-}
-
-fn add_en_passent(pawn_orig: u8, pawn_dest: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    move_list[*index] = (MoveType::EnPassant as u16) | ((pawn_orig as u16) << 6) | (pawn_dest as u16);
-    *index += 1;
-}
-
-const KNIGHT_MOVES: [&[u8]; 64] = [&[17, 10], &[18, 11, 16], &[19, 12, 8, 17], &[20, 13, 9, 18], &[21, 14, 10, 19], &[22, 15, 11, 20], &[23, 12, 21], &[13, 22], &[25, 18, 2], &[26, 19, 3, 24], &[27, 20, 4, 0, 16, 25], &[28, 21, 5, 1, 17, 26], &[29, 22, 6, 2, 18, 27], &[30, 23, 7, 3, 19, 28], &[31, 4, 20, 29], &[5, 21, 30], &[33, 26, 10, 1], &[34, 27, 11, 2, 0, 32], &[35, 28, 12, 3, 1, 8, 24, 33], &[36, 29, 13, 4, 2, 9, 25, 34], &[37, 30, 14, 5, 3, 10, 26, 35], &[38, 31, 15, 6, 4, 11, 27, 36], &[39, 7, 5, 12, 28, 37], &[6, 13, 29, 38], &[41, 34, 18, 9], &[42, 35, 19, 10, 8, 40], &[43, 36, 20, 11, 9, 16, 32, 41], &[44, 37, 21, 12, 10, 17, 33, 42], &[45, 38, 22, 13, 11, 18, 34, 43], &[46, 39, 23, 14, 12, 19, 35, 44], &[47, 15, 13, 20, 36, 45], &[14, 21, 37, 46], &[49, 42, 26, 17], &[50, 43, 27, 18, 16, 48], &[51, 44, 28, 19, 17, 24, 40, 49], &[52, 45, 29, 20, 18, 25, 41, 50], &[53, 46, 30, 21, 19, 26, 42, 51], &[54, 47, 31, 22, 20, 27, 43, 52], &[55, 23, 21, 28, 44, 53], &[22, 29, 45, 54], &[57, 50, 34, 25], &[58, 51, 35, 26, 24, 56], &[59, 52, 36, 27, 25, 32, 48, 57], &[60, 53, 37, 28, 26, 33, 49, 58], &[61, 54, 38, 29, 27, 34, 50, 59], &[62, 55, 39, 30, 28, 35, 51, 60], &[63, 31, 29, 36, 52, 61], &[30, 37, 53, 62], &[58, 42, 33], &[59, 43, 34, 32], &[60, 44, 35, 33, 40, 56], &[61, 45, 36, 34, 41, 57], &[62, 46, 37, 35, 42, 58], &[63, 47, 38, 36, 43, 59], &[39, 37, 44, 60], &[38, 45, 61], &[50, 41], &[51, 42, 40], &[52, 43, 41, 48], &[53, 44, 42, 49], &[54, 45, 43, 50], &[55, 46, 44, 51], &[47, 45, 52], &[46, 53]];
-
-pub(crate) fn generate_knight_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let knight_pos = board.get_sq_of((PieceType::Knight as u8) | side_to_move << 3);
-    for knight_orig in knight_pos {
-        for knight_dest in KNIGHT_MOVES[knight_orig as usize] {
-            if move_dest_empty_or_capture(board, side_to_move, *knight_dest) {
-                move_list[*index] = Move::make_move(knight_orig, *knight_dest as u8);
+        } else if ep_sq.get_file() != File::HFile { //  left capture for white / right for black
+            pawn_dest = ep_sq.sub(direction).add(Direction::East);  // pawn_dest acts as a origin here
+            if board.at_sq(pawn_dest).piecetype() == PieceType::Pawn {
+                move_list[*index] = Move::make_move_enpassant(pawn_dest, ep_sq);
                 *index += 1;
             }
         }
     }
 }
 
-pub(crate) fn generate_rook_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let directions = [North as i8, East as i8, South as i8, West as i8];
-    let rook_pos = board.get_sq_of((PieceType::Rook as u8) | side_to_move << 3);
-    let mut curr_pos: i8;
+fn add_promotions(pawn_orig: Square, pawn_dest: Square, move_list: &mut [Move; 256], index: &mut usize) {
+    move_list[*index] = Move::make_move_promotion(pawn_orig, pawn_dest, PieceType::Knight);
+    move_list[*index] = Move::make_move_promotion(pawn_orig, pawn_dest, PieceType::Bishop);
+    move_list[*index] = Move::make_move_promotion(pawn_orig, pawn_dest, PieceType::Rook);
+    move_list[*index] = Move::make_move_promotion(pawn_orig, pawn_dest, PieceType::Queen);
+    *index += 4;
+}
+
+const KNIGHT_MOVES: [&[Square]; 64] = [&[Sq::C2, Sq::B3], &[Sq::D2, Sq::C3, Sq::A3], &[Sq::E2, Sq::A2, Sq::D3, Sq::B3], &[Sq::F2, Sq::B2, Sq::E3, Sq::C3], &[Sq::G2, Sq::C2, Sq::F3, Sq::D3], &[Sq::H2, Sq::D2, Sq::G3, Sq::E3], &[Sq::E2, Sq::H3, Sq::F3], &[Sq::F2, Sq::G3], &[Sq::C3, Sq::C1, Sq::B4], &[Sq::D3, Sq::D1, Sq::C4, Sq::A4], &[Sq::E3, Sq::E1, Sq::A3, Sq::A1, Sq::D4, Sq::B4], &[Sq::F3, Sq::F1, Sq::B3, Sq::B1, Sq::E4, Sq::C4], &[Sq::G3, Sq::G1, Sq::C3, Sq::C1, Sq::F4, Sq::D4], &[Sq::H3, Sq::H1, Sq::D3, Sq::D1, Sq::G4, Sq::E4], &[Sq::E3, Sq::E1, Sq::H4, Sq::F4], &[Sq::F3, Sq::F1, Sq::G4], &[Sq::C4, Sq::C2, Sq::B5, Sq::B1], &[Sq::D4, Sq::D2, Sq::C5, Sq::A5, Sq::C1, Sq::A1], &[Sq::E4, Sq::E2, Sq::A4, Sq::A2, Sq::D5, Sq::B5, Sq::D1, Sq::B1], &[Sq::F4, Sq::F2, Sq::B4, Sq::B2, Sq::E5, Sq::C5, Sq::E1, Sq::C1], &[Sq::G4, Sq::G2, Sq::C4, Sq::C2, Sq::F5, Sq::D5, Sq::F1, Sq::D1], &[Sq::H4, Sq::H2, Sq::D4, Sq::D2, Sq::G5, Sq::E5, Sq::G1, Sq::E1], &[Sq::E4, Sq::E2, Sq::H5, Sq::F5, Sq::H1, Sq::F1], &[Sq::F4, Sq::F2, Sq::G5, Sq::G1], &[Sq::C5, Sq::C3, Sq::B6, Sq::B2], &[Sq::D5, Sq::D3, Sq::C6, Sq::A6, Sq::C2, Sq::A2], &[Sq::E5, Sq::E3, Sq::A5, Sq::A3, Sq::D6, Sq::B6, Sq::D2, Sq::B2], &[Sq::F5, Sq::F3, Sq::B5, Sq::B3, Sq::E6, Sq::C6, Sq::E2, Sq::C2], &[Sq::G5, Sq::G3, Sq::C5, Sq::C3, Sq::F6, Sq::D6, Sq::F2, Sq::D2], &[Sq::H5, Sq::H3, Sq::D5, Sq::D3, Sq::G6, Sq::E6, Sq::G2, Sq::E2], &[Sq::E5, Sq::E3, Sq::H6, Sq::F6, Sq::H2, Sq::F2], &[Sq::F5, Sq::F3, Sq::G6, Sq::G2], &[Sq::C6, Sq::C4, Sq::B7, Sq::B3], &[Sq::D6, Sq::D4, Sq::C7, Sq::A7, Sq::C3, Sq::A3], &[Sq::E6, Sq::E4, Sq::A6, Sq::A4, Sq::D7, Sq::B7, Sq::D3, Sq::B3], &[Sq::F6, Sq::F4, Sq::B6, Sq::B4, Sq::E7, Sq::C7, Sq::E3, Sq::C3], &[Sq::G6, Sq::G4, Sq::C6, Sq::C4, Sq::F7, Sq::D7, Sq::F3, Sq::D3], &[Sq::H6, Sq::H4, Sq::D6, Sq::D4, Sq::G7, Sq::E7, Sq::G3, Sq::E3], &[Sq::E6, Sq::E4, Sq::H7, Sq::F7, Sq::H3, Sq::F3], &[Sq::F6, Sq::F4, Sq::G7, Sq::G3], &[Sq::C7, Sq::C5, Sq::B8, Sq::B4], &[Sq::D7, Sq::D5, Sq::C8, Sq::A8, Sq::C4, Sq::A4], &[Sq::E7, Sq::E5, Sq::A7, Sq::A5, Sq::D8, Sq::B8, Sq::D4, Sq::B4], &[Sq::F7, Sq::F5, Sq::B7, Sq::B5, Sq::E8, Sq::C8, Sq::E4, Sq::C4], &[Sq::G7, Sq::G5, Sq::C7, Sq::C5, Sq::F8, Sq::D8, Sq::F4, Sq::D4], &[Sq::H7, Sq::H5, Sq::D7, Sq::D5, Sq::G8, Sq::E8, Sq::G4, Sq::E4], &[Sq::E7, Sq::E5, Sq::H8, Sq::F8, Sq::H4, Sq::F4], &[Sq::F7, Sq::F5, Sq::G8, Sq::G4], &[Sq::C8, Sq::C6, Sq::B5], &[Sq::D8, Sq::D6, Sq::C5, Sq::A5], &[Sq::E8, Sq::E6, Sq::A8, Sq::A6, Sq::D5, Sq::B5], &[Sq::F8, Sq::F6, Sq::B8, Sq::B6, Sq::E5, Sq::C5], &[Sq::G8, Sq::G6, Sq::C8, Sq::C6, Sq::F5, Sq::D5], &[Sq::H8, Sq::H6, Sq::D8, Sq::D6, Sq::G5, Sq::E5], &[Sq::E8, Sq::E6, Sq::H5, Sq::F5], &[Sq::F8, Sq::F6, Sq::G5], &[Sq::C7, Sq::B6], &[Sq::D7, Sq::C6, Sq::A6], &[Sq::E7, Sq::A7, Sq::D6, Sq::B6], &[Sq::F7, Sq::B7, Sq::E6, Sq::C6], &[Sq::G7, Sq::C7, Sq::F6, Sq::D6], &[Sq::H7, Sq::D7, Sq::G6, Sq::E6], &[Sq::E7, Sq::H6, Sq::F6], &[Sq::F7, Sq::G6]];
+
+pub(crate) fn generate_knight_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    let knight_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WKnight} else {Piece::BKnight});
+    for knight_orig in knight_pos {
+        for knight_dest in KNIGHT_MOVES[knight_orig.index()] {
+            if move_dest_empty_or_capture(board, side_to_move, *knight_dest) {
+                move_list[*index] = Move::make_move(knight_orig, *knight_dest);
+                *index += 1;
+            }
+        }
+    }
+}
+
+pub(crate) fn generate_rook_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    const DIRECTIONS_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
+    let rook_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WRook} else {Piece::BRook});
+    let mut curr_pos_i8;
+    let mut dest_sq;
     for rook_orig in rook_pos {
-        for direction in directions {
-            curr_pos = rook_orig as i8;
+        for direction in DIRECTIONS_I8 {
+            curr_pos_i8 = rook_orig.to_i8();
             loop {
-                curr_pos += direction;
-                if 0 > curr_pos || curr_pos > 63 {
+                if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
+                    || (direction == Direction::East as i8 && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || (direction == Direction::South as i8 && curr_pos_i8 < 8)
+                    || (direction == Direction::West as i8 && curr_pos_i8 & 0x7 == 0) {
                     break;
-                } else if (direction == North as i8 && curr_pos < 8)
-                    || (direction == West as i8 && curr_pos & 0x7 == 7)
-                    || (direction == South as i8 && curr_pos > 55)
-                    || (direction == East as i8 && curr_pos & 0x7 == 0) { // edge of board
-                    break;
-                } else if board.at_sq(curr_pos as u8) == Piece::NoPiece as u8 {
-                    move_list[*index] = Move::make_move(rook_orig, curr_pos as u8);
+                } 
+                curr_pos_i8 += direction;
+                dest_sq = Square::from_i8(curr_pos_i8);
+                if board.at_sq(dest_sq) == Piece::NoPiece {
+                    move_list[*index] = Move::make_move(rook_orig, dest_sq);
                     *index += 1;
                 } else {
-                    if Piece::color_of(board.at_sq(curr_pos as u8)) != side_to_move {
-                        move_list[*index] = Move::make_move(rook_orig, curr_pos as u8);
+                    if board.at_sq(dest_sq).color() != side_to_move {
+                        move_list[*index] = Move::make_move(rook_orig, dest_sq);
                         *index += 1;
                     }
-                    break;
                 }
             }
         }
     }
 }
 
-pub(crate) fn generate_bishop_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let directions = [NorthEast as i8, SouthEast as i8, SouthWest as i8, NorthWest as i8];
-    let bishop_pos = board.get_sq_of((PieceType::Bishop as u8) | side_to_move << 3);
-    let mut curr_pos;
+pub(crate) fn generate_bishop_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    const DIRECTIONS_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
+    let bishop_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WBishop} else {Piece::BBishop});
+    let mut curr_pos_i8;
+    let mut dest_sq;
     for bishop_orig in bishop_pos {
-        for direction in directions {
-            curr_pos = bishop_orig as i8;
+        for direction in DIRECTIONS_I8 {
+            curr_pos_i8 = bishop_orig.to_i8();
             loop {
-                curr_pos += direction;
-                if 0 > curr_pos || curr_pos > 63 {
+                if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
+                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
+                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
                     break;
-                } else if (direction == North as i8 && curr_pos < 8)
-                    || (direction == West as i8 && curr_pos & 0x7 == 7)
-                    || (direction == South as i8 && curr_pos > 55)
-                    || (direction == East as i8 && curr_pos & 0x7 == 0) { // edge of board
-                    break;
-                } else if board.at_sq(curr_pos as u8) == Piece::NoPiece as u8 {
-                    move_list[*index] = Move::make_move(bishop_orig, curr_pos as u8);
+                } 
+                curr_pos_i8 += direction;
+                dest_sq = Square::from_i8(curr_pos_i8);
+                if board.at_sq(dest_sq) == Piece::NoPiece {
+                    move_list[*index] = Move::make_move(bishop_orig, dest_sq);
                     *index += 1;
                 } else {
-                    if Piece::color_of(board.at_sq(curr_pos as u8)) != side_to_move {
-                        move_list[*index] = Move::make_move(bishop_orig, curr_pos as u8);
+                    if board.at_sq(dest_sq).color() != side_to_move {
+                        move_list[*index] = Move::make_move(bishop_orig, dest_sq);
                         *index += 1;
                     }
-                    break;
                 }
             }
         }
     }
 }
 
-pub(crate) fn generate_queen_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
-    let directions = [North as i8, East as i8, South as i8, West as i8, NorthEast as i8, SouthEast as i8, SouthWest as i8, NorthWest as i8];
-    let queen_pos = board.get_sq_of((PieceType::Queen as u8) | side_to_move << 3);
-    let mut curr_pos;
+pub(crate) fn generate_queen_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
+    const DIRECTIONS_I8: [i8; 8] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8, Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
+    let queen_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WQueen} else {Piece::BQueen});
+    let mut curr_pos_i8;
+    let mut dest_sq;
     for queen_orig in queen_pos {
-        for direction in directions {
-            curr_pos = queen_orig as i8;
+        for direction in DIRECTIONS_I8 {
+            curr_pos_i8 = queen_orig.to_i8();
             loop {
-                curr_pos += direction;
-                if 0 > curr_pos || curr_pos > 63 {
+                if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
+                    || (direction == Direction::East as i8 && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || (direction == Direction::South as i8 && curr_pos_i8 < 8)
+                    || (direction == Direction::West as i8 && curr_pos_i8 & 0x7 == 0)
+                    || ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
+                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
+                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
                     break;
-                } else if (direction == North as i8 && curr_pos < 8)
-                    || (direction == West as i8 && curr_pos & 0x7 == 7)
-                    || (direction == South as i8 && curr_pos > 55)
-                    || (direction == East as i8 && curr_pos & 0x7 == 0)
-                    || (direction == NorthEast as i8 && curr_pos & 0x7 == 0)
-                    || (direction == SouthEast as i8 && curr_pos & 0x7 == 0)
-                    || (direction == SouthWest as i8 && curr_pos & 0x7 == 7)
-                    || (direction == NorthWest as i8 && curr_pos & 0x7 == 7) { // edge of board
-                    break;
-                } else if board.at_sq(curr_pos as u8) == Piece::NoPiece as u8 {
-                    move_list[*index] = Move::make_move(queen_orig, curr_pos as u8);
+                } 
+                curr_pos_i8 += direction;
+                dest_sq = Square::from_i8(curr_pos_i8);
+                if board.at_sq(dest_sq) == Piece::NoPiece {
+                    move_list[*index] = Move::make_move(queen_orig, dest_sq);
                     *index += 1;
                 } else {
-                    if Piece::color_of(board.at_sq(curr_pos as u8)) != side_to_move {
-                        move_list[*index] = Move::make_move(queen_orig, curr_pos as u8);
+                    if board.at_sq(dest_sq).color() != side_to_move {
+                        move_list[*index] = Move::make_move(queen_orig, dest_sq);
                         *index += 1;
                     }
-                    break;
                 }
             }
         }
     }
 }
 
-pub(crate) fn generate_all_moves(board: &NormalBoard, side_to_move: u8, move_list: &mut [u16; 256], index: &mut usize) {
+pub(crate) fn generate_all_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; 256], index: &mut usize) {
     generate_pawn_moves(board, side_to_move, move_list, index);
     generate_knight_moves(board, side_to_move, move_list, index);
     generate_bishop_moves(board, side_to_move, move_list, index);
@@ -218,7 +249,64 @@ pub(crate) fn generate_all_moves(board: &NormalBoard, side_to_move: u8, move_lis
     generate_king_moves(board, side_to_move, move_list, index);
 }
 
-fn move_dest_empty_or_capture(board: &NormalBoard, side_to_move: u8, piece_dest: u8) -> bool {
+fn move_dest_empty_or_capture(board: &NormalBoard, side_to_move: Color, piece_dest: Square) -> bool { // basically cannot capture own pieces. Maybe move to board
     let piece_at_dest = board.at_sq(piece_dest);
-    (piece_at_dest == Piece::NoPiece as u8) || (Piece::color_of(piece_at_dest) != side_to_move)
+    (piece_at_dest == Piece::NoPiece) || (piece_at_dest.color() != side_to_move)
+}
+
+
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_king_moves_center() {
+        let a = NormalBoard::from_fen("8/6k1/8/8/8/8/1K6/8 w - - 0 1");
+        let mut movelist: [Move; 256] = [MOVE_NONE; 256];
+        let mut index: usize = 0;
+        generate_pawn_moves(&a, a.side_to_move(), &mut movelist, &mut index);
+        assert!(index == 8);
+    }
+
+    #[test]
+    fn test_king_moves_edge() {
+        let a = NormalBoard::from_fen("6k1/8/8/8/8/8/8/1K6 w - - 0 1");
+        let mut movelist: [Move; 256] = [MOVE_NONE; 256];
+        let mut index: usize = 0;
+        generate_pawn_moves(&a, a.side_to_move(), &mut movelist, &mut index);
+        assert!(index == 5);
+    }
+
+    #[test]
+    fn test_king_moves_corner() {
+        let a = NormalBoard::from_fen("7k/8/8/8/8/8/8/K7 w - - 0 1");
+        let mut movelist: [Move; 256] = [MOVE_NONE; 256];
+        let mut index: usize = 0;
+        generate_pawn_moves(&a, a.side_to_move(), &mut movelist, &mut index);
+        assert!(index == 3);
+    }
+
+    #[test]
+    fn test_king_moves_castle() {
+        let a = NormalBoard::from_fen("r3k2r/8/8/8/8/8/8/R3K2R w KQkq - 0 1");
+        let mut movelist: [Move; 256] = [MOVE_NONE; 256];
+        let mut index: usize = 0;
+        generate_pawn_moves(&a, a.side_to_move(), &mut movelist, &mut index);
+        assert!(index == 7);
+    }
+
+    #[test]
+    fn test_en_passant() {
+        let a = NormalBoard::from_fen("8/8/8/2pP4/8/8/8/K6k w - c6 0 2");
+        let mut movelist: [Move; 256] = [MOVE_NONE; 256];
+        let mut index: usize = 0;
+        generate_pawn_moves(&a, a.side_to_move(), &mut movelist, &mut index);
+        assert!(index == 2);
+    }
+
+    #[test]
+    fn test_knight_moves() {
+        
+    }
 }

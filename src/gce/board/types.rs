@@ -1,6 +1,5 @@
-use crate::gce::board::types::Piece::*;
-
-
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Piece {
     NoPiece = 0,
     WPawn = 1, BPawn = 9,
@@ -12,28 +11,28 @@ pub enum Piece {
 }
 
 impl Piece {
-    pub fn type_of(piece: u8) -> u8 {
-        piece & 0b111
+    pub fn piecetype(self) -> PieceType {
+        PieceType::from_u8((self as u8) & 0b111)
     }
     
-    pub fn color_of(piece: u8) -> u8 {
-        piece >> 3
+    pub fn color(self) -> Color {
+        Color::from_u8(self as u8 >> 3)
     }
     
     pub fn from_string(c: char) -> Piece {
         match c.to_string().as_str() {
-            "p" => BPawn,
-            "P" => WPawn,
-            "n" => BKnight,
-            "N" => WKnight,
-            "b" => BBishop,
-            "B" => WBishop,
-            "r" => BRook,
-            "R" => WRook,
-            "q" => BQueen,
-            "Q" => WQueen,
-            "k" => BKing,
-            "K" => WKing,
+            "p" => Piece::BPawn,
+            "P" => Piece::WPawn,
+            "n" => Piece::BKnight,
+            "N" => Piece::WKnight,
+            "b" => Piece::BBishop,
+            "B" => Piece::WBishop,
+            "r" => Piece::BRook,
+            "R" => Piece::WRook,
+            "q" => Piece::BQueen,
+            "Q" => Piece::WQueen,
+            "k" => Piece::BKing,
+            "K" => Piece::WKing,
             &_ => panic!("Unknown piece: {}", c)
 
         }
@@ -41,42 +40,44 @@ impl Piece {
 
     pub fn from_u8(piece: u8) -> Piece {
         match piece {
-            0 => NoPiece,
-            1 => WPawn,
-            2 => WKnight,
-            3 => WBishop,
-            4 => WRook,
-            5 => WQueen,
-            6 => WKing,
-            9 => BPawn,
-            10 => BKnight,
-            11 => BBishop,
-            12 => BRook,
-            13 => BQueen,
-            14 => BKing,
-            _ => { println!("Invalid piece: {}", piece); NoPiece }
+            0 => Piece::NoPiece,
+            1 => Piece::WPawn,
+            2 => Piece::WKnight,
+            3 => Piece::WBishop,
+            4 => Piece::WRook,
+            5 => Piece::WQueen,
+            6 => Piece::WKing,
+            9 => Piece::BPawn,
+            10 => Piece::BKnight,
+            11 => Piece::BBishop,
+            12 => Piece::BRook,
+            13 => Piece::BQueen,
+            14 => Piece::BKing,
+            _ => { println!("Invalid piece: {}", piece); Piece::NoPiece }
         }
     }
 
     pub fn to_string(&self) -> &str {
         match self {
-            NoPiece => " ",
-            WPawn => "P",
-            BPawn => "p",
-            WKnight => "N",
-            BKnight => "n",
-            WBishop => "B",
-            BBishop => "b",
-            WRook => "R",
-            BRook => "r",
-            WQueen => "Q",
-            BQueen => "q",
-            WKing => "K",
-            BKing => "k"
+            Piece::NoPiece => " ",
+            Piece::WPawn => "P",
+            Piece::BPawn => "p",
+            Piece::WKnight => "N",
+            Piece::BKnight => "n",
+            Piece::WBishop => "B",
+            Piece::BBishop => "b",
+            Piece::WRook => "R",
+            Piece::BRook => "r",
+            Piece::WQueen => "Q",
+            Piece::BQueen => "q",
+            Piece::WKing => "K",
+            Piece::BKing => "k"
         }
     }
 }
 
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum PieceType {
     NoPieceType = 0,
     Pawn = 1,
@@ -87,7 +88,21 @@ pub enum PieceType {
     King = 6
 }
 
+
 impl PieceType {
+    pub fn from_u8(piecetype: u8) -> PieceType {
+        match piecetype {
+            0 => PieceType::NoPieceType,
+            1 => PieceType::Pawn,
+            2 => PieceType::Knight,
+            3 => PieceType::Bishop,
+            4 => PieceType::Rook,
+            5 => PieceType::Queen,
+            6 => PieceType::King,
+            _ => panic!("Invalid Piecetype")
+        }
+    }
+    
     pub fn from_string(piece: String) -> u16 {
         match piece.to_lowercase().as_str() {
             "p" => 1,
@@ -100,24 +115,38 @@ impl PieceType {
         }
     }
 
-    pub fn to_string(piece: u16) -> String {
-        match piece {
-            1 => "p",
-            2 => "n",
-            3 => "b",
-            4 => "r",
-            5 => "q",
-            6 => "k",
-            _ => panic!("Unknown Piecetype: {}", piece)
+    pub fn to_string(self) -> String {
+        match self {
+            PieceType::NoPieceType => "X",
+            PieceType::Pawn => "p",
+            PieceType::Knight => "n",
+            PieceType::Bishop => "b",
+            PieceType::Rook => "r",
+            PieceType::Queen => "q",
+            PieceType::King => "k"
         }.to_string()
     }
 }
 
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Color {
     White = 0,
     Black = 1
 }
 
+impl Color {
+    pub fn from_u8(color: u8) -> Color {
+        match color {
+            0 => Color::White,
+            1 => Color::Black,
+            _ => panic!("Invalid Color: {}", color)
+        }
+    }
+}
+
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum File {
     AFile,
     BFile,
@@ -130,39 +159,54 @@ pub enum File {
 }
 
 impl File {
-    pub fn from_string(file: String) -> u8 {
-        match file.to_lowercase().as_str() {
-            "a" => 0,
-            "b" => 1,
-            "c" => 2,
-            "d" => 3,
-            "e" => 4,
-            "f" => 5,
-            "g" => 6,
-            "h" => 7,
+    pub fn from_u8(file: u8) -> File {
+        match file {
+            0 => File::AFile,
+            1 => File::BFile,
+            2 => File::CFile,
+            3 => File::DFile,
+            4 => File::EFile,
+            5 => File::FFile,
+            6 => File::GFile,
+            7 => File::HFile,
             _ => panic!("Invalid File: {}", file),
         }
     }
 
-    pub fn to_string(file: u8) -> String {
-        match file {
-            0 => "a",
-            1 => "b",
-            2 => "c",
-            3 => "d",
-            4 => "e",
-            5 => "f",
-            6 => "g",
-            7 => "h",
+    pub fn from_string(file: String) -> File {
+        match file.to_lowercase().as_str() {
+            "a" => File::AFile,
+            "b" => File::BFile,
+            "c" => File::CFile,
+            "d" => File::DFile,
+            "e" => File::EFile,
+            "f" => File::FFile,
+            "g" => File::GFile,
+            "h" => File::HFile,
             _ => panic!("Invalid File: {}", file),
+        }
+    }
+
+    pub fn to_string(file: File) -> String {
+        match file {
+            File::AFile => "a",
+            File::BFile => "b",
+            File::CFile => "c",
+            File::DFile => "d",
+            File::EFile => "e",
+            File::FFile => "f",
+            File::GFile => "g",
+            File::HFile => "h"
         }.to_string()
     }
 
-    pub fn file_of(sq: u8) -> u8 {
-        sq & 7
+    pub fn file_of(sq: Square) -> File {
+        File::from_u8(sq.0 & 0b111)
     }
 }
 
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Rank {
     Rank1,
     Rank2,
@@ -175,108 +219,269 @@ pub enum Rank {
 }
 
 impl Rank {
-    pub fn from_string(rank: String) -> u8 {
-        match rank.to_lowercase().as_str() {
-            "1" => 0,
-            "2" => 1,
-            "3" => 2,
-            "4" => 3,
-            "5" => 4,
-            "6" => 5,
-            "7" => 6,
-            "8" => 7,
+    pub fn from_u8(rank: u8) -> Rank {
+        match rank {
+            0 => Rank::Rank1,
+            1 => Rank::Rank2,
+            2 => Rank::Rank3,
+            3 => Rank::Rank4,
+            4 => Rank::Rank5,
+            5 => Rank::Rank6,
+            6 => Rank::Rank7,
+            7 => Rank::Rank8,
             _ => panic!("Invalid Rank: {}", rank),
         }
     }
 
-    pub fn to_string(rank: u8) -> String {
-        if rank < 8 {
-            (rank + 1).to_string()
+    pub fn from_string(rank: String) -> Rank {
+        match rank.to_lowercase().as_str() {
+            "1" => Rank::Rank1,
+            "2" => Rank::Rank2,
+            "3" => Rank::Rank3,
+            "4" => Rank::Rank4,
+            "5" => Rank::Rank5,
+            "6" => Rank::Rank6,
+            "7" => Rank::Rank7,
+            "8" => Rank::Rank8,
+            _ => panic!("Invalid Rank: {}", rank),
+        }
+    }
+
+    pub fn to_string(rank: Rank) -> String {
+        if (rank as u8) < 8 {
+            ((rank as u8) + 1).to_string()
         } else {
-            panic!("Invalid rank: {}", rank)
+            panic!("Invalid Rank: {}", rank as u8)
         }
 
     }
 
-    pub fn rank_of(sq: u8) -> u8 {
-        sq >> 3
+    pub fn rank_of(sq: Square) -> Rank {
+        Rank::from_u8(sq.0 >> 3)
     }
 }
 
-pub enum Square {
-    A1, B1, C1, D1, E1, F1, G1, H1,
-    A2, B2, C2, D2, E2, F2, G2, H2,
-    A3, B3, C3, D3, E3, F3, G3, H3,
-    A4, B4, C4, D4, E4, F4, G4, H4,
-    A5, B5, C5, D5, E5, F5, G5, H5,
-    A6, B6, C6, D6, E6, F6, G6, H6,
-    A7, B7, C7, D7, E7, F7, G7, H7,
-    A8, B8, C8, D8, E8, F8, G8, H8,
-    None
-}
+#[derive(Clone, Copy, PartialEq)]
+pub struct Square(u8);
 
+// Encoded as numbers starting from A1 to H8. Note that NONE is needed for En Passant, but this should never index into the board of course.
 impl Square {
-    pub fn from_string(sq: String) -> u8 { // sq soll sowas wie e3 sein, also "file""rank"
+    pub const NONE: Self = Self(64);
+
+    pub const A1: Self = Self(0);
+    pub const B1: Self = Self(1);
+    pub const C1: Self = Self(2);
+    pub const D1: Self = Self(3);
+    pub const E1: Self = Self(4);
+    pub const F1: Self = Self(5);
+    pub const G1: Self = Self(6);
+    pub const H1: Self = Self(7);
+
+    pub const A2: Self = Self(8);
+    pub const B2: Self = Self(9);
+    pub const C2: Self = Self(10);
+    pub const D2: Self = Self(11);
+    pub const E2: Self = Self(12);
+    pub const F2: Self = Self(13);
+    pub const G2: Self = Self(14);
+    pub const H2: Self = Self(15);
+
+    pub const A3: Self = Self(16);
+    pub const B3: Self = Self(17);
+    pub const C3: Self = Self(18);
+    pub const D3: Self = Self(19);
+    pub const E3: Self = Self(20);
+    pub const F3: Self = Self(21);
+    pub const G3: Self = Self(22);
+    pub const H3: Self = Self(23);
+
+    pub const A4: Self = Self(24);
+    pub const B4: Self = Self(25);
+    pub const C4: Self = Self(26);
+    pub const D4: Self = Self(27);
+    pub const E4: Self = Self(28);
+    pub const F4: Self = Self(29);
+    pub const G4: Self = Self(30);
+    pub const H4: Self = Self(31);
+
+    pub const A5: Self = Self(32);
+    pub const B5: Self = Self(33);
+    pub const C5: Self = Self(34);
+    pub const D5: Self = Self(35);
+    pub const E5: Self = Self(36);
+    pub const F5: Self = Self(37);
+    pub const G5: Self = Self(38);
+    pub const H5: Self = Self(39);
+
+    pub const A6: Self = Self(40);
+    pub const B6: Self = Self(41);
+    pub const C6: Self = Self(42);
+    pub const D6: Self = Self(43);
+    pub const E6: Self = Self(44);
+    pub const F6: Self = Self(45);
+    pub const G6: Self = Self(46);
+    pub const H6: Self = Self(47);
+
+    pub const A7: Self = Self(48);
+    pub const B7: Self = Self(49);
+    pub const C7: Self = Self(50);
+    pub const D7: Self = Self(51);
+    pub const E7: Self = Self(52);
+    pub const F7: Self = Self(53);
+    pub const G7: Self = Self(54);
+    pub const H7: Self = Self(55);
+
+    pub const A8: Self = Self(56);
+    pub const B8: Self = Self(57);
+    pub const C8: Self = Self(58);
+    pub const D8: Self = Self(59);
+    pub const E8: Self = Self(60);
+    pub const F8: Self = Self(61);
+    pub const G8: Self = Self(62);
+    pub const H8: Self = Self(63);
+
+    pub fn from_u8(sq: u8) -> Square {
+        Square(sq)
+    }
+
+    pub fn to_u8(self) -> u8 {
+        self.0
+    }
+
+    pub fn from_i8(sq: i8) -> Square {
+        Square(sq as u8)
+    }
+
+    pub fn to_i8(self) -> i8 {
+        self.0 as i8
+    }
+
+    pub fn index(self) -> usize {
+        self.0 as usize
+    }
+
+    pub fn get_file(self) -> File {
+        File::from_u8(self.0 & 7) // acts as mod 8
+    }
+
+    pub fn get_rank(self) -> Rank {
+        Rank::from_u8(self.0 / 8)
+    }
+
+    pub fn add(self, dir: Direction) -> Square {
+        Square::from_u8((self.0 as i8 + dir as i8) as u8)
+    }
+
+    pub fn sub(self, dir: Direction) -> Square {
+        Square::from_u8((self.0 as i8 - dir as i8) as u8)
+    }
+
+    pub fn from_string(sq: String) -> Square { // sq soll sowas wie e3 sein, also "file""rank"
         let file = File::from_string(sq.chars().nth(0).unwrap().to_string());
         let rank = Rank::from_string(sq.chars().nth(1).unwrap().to_string());
-        file + rank * 8
+        Square((file as u8) + (rank as u8) * 8)
     }
 
-    pub fn to_string(sq: u8) -> String {
-        File::to_string(File::file_of(sq)) + &Rank::to_string(Rank::rank_of(sq))
+    pub fn to_string(self) -> String {
+        File::to_string(File::file_of(self)) + &Rank::to_string(Rank::rank_of(self))
     }
 }
 
-pub enum Move {
-    MoveNone,
-    MoveNull = 65
-}
+// A move is encoded as
+// 0b00000000 00000000
+// [2 bits of movetype][2 bits for promotion piece][6bits of from_sq][6 bits of to_sq]
+#[derive(Clone, Copy, PartialEq)]
+pub struct Move(u16);
+pub const MOVE_NONE: Move = Move(0);
 
 impl Move {
-    pub fn from_string(move_string: String) -> u16 {
+
+    pub const WHITE_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::G1.0 as u16));
+    pub const WHITE_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::C1.0 as u16));
+    pub const BLACK_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::G8.0 as u16));
+    pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::C8.0 as u16));
+
+    pub fn from_string(move_string: String) -> Move {
         let mut move_code: u16 = 0;
         if move_string.len() == 5 {
-            move_code |= (PieceType::from_string(move_string.chars().nth(4).unwrap().to_string()) - 2) << 11;
+            move_code |= (PieceType::from_string(move_string.chars().nth(4).unwrap().to_string()) - 2) << 12;
             move_code |= MoveType::EnPassant as u16;
         }
-        move_code |= Square::from_string(move_string[2..4].to_string()) as u16; // to square
-        move_code | (Square::from_string(move_string[0..2].to_string()) as u16) << 5 // from square
+        move_code |=   Square::from_string(move_string[2..4].to_string()).0 as u16; // to square
+        move_code |= ((Square::from_string(move_string[0..2].to_string()).0) as u16) << 6; // from square
+        Move(move_code)
+
     }
 
-    pub fn to_string(move_code: u16) -> String {
-        let mut move_string = Square::to_string(Move::from_sq_of(move_code));
-        move_string += &Square::to_string(Move::to_sq_of(move_code));
-        if (move_code >> 14) & 3 == 1 {
-            move_string += &PieceType::to_string(((move_code >> 12) & 3) + 2);
+    pub fn to_string(self) -> String {
+        let mut move_string = self.from_sq().to_string();
+        move_string += &self.to_sq().to_string();
+        if (self.0 >> 14) & 3 == 1 {
+            move_string += &PieceType::from_u8((((self.0 >> 12) & 3) + 2) as u8).to_string()
         }
         move_string
     }
 
-    pub fn make_move(from_sq: u8, to_sq: u8) -> u16 {
-        ((from_sq as u16) << 6) | (to_sq as u16)
+    pub fn make_move(from_sq: Square, to_sq: Square) -> Move {
+        Move( ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
-    pub fn from_sq_of(move_code: u16) -> u8 {
-        ((move_code >> 6) & 0x3F) as u8
+    pub fn make_move_promotion(from_sq: Square, to_sq: Square, piecetype: PieceType) -> Move {
+        Move( ((MoveType::Promotion as u16) << 14) | ((piecetype as u16 - 2) << 12) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
-    pub fn to_sq_of(move_code: u16) -> u8 {
-        (move_code & 0x3F) as u8
+    pub fn make_move_enpassant(from_sq: Square, to_sq: Square) -> Move {
+        Move( ((MoveType::EnPassant as u16) << 14) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
-    pub fn type_of(move_code: u16) -> u16 {
-        move_code & (3 << 14)
+    pub fn make_move_castling(from_sq: Square, to_sq: Square) -> Move {
+        Move( ((MoveType::Castling as u16) << 14) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+    }
+
+
+
+    pub fn from_sq(self) -> Square {
+        Square(((self.0 >> 6) & 0x3F) as u8 )
+    }
+
+    pub fn to_sq(self) -> Square {
+        Square((self.0 & 0x3F) as u8)
+    }
+
+    pub fn movetype(self) -> MoveType {
+        MoveType::from_u16(self.0 & (3 << 14))
     }
 
 }
 
+#[repr(u16)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum MoveType {
-    Normal,
+    Normal    = 0 << 14,
     Promotion = 1 << 14,
     EnPassant = 2 << 14,
     Castling  = 3 << 14
 }
 
+pub const NORMAL:       u16 = 0 << 14;
+pub const PROMOTION:    u16 = 1 << 14;
+pub const ENPASSANT:    u16 = 2 << 14;
+pub const CASTLING:     u16 = 3 << 14;
+
+impl MoveType {
+    pub fn from_u16(movetype: u16) -> MoveType {
+        match movetype {
+            NORMAL => MoveType::Normal,
+            PROMOTION => MoveType::Promotion,
+            ENPASSANT => MoveType::EnPassant,
+            CASTLING => MoveType::Castling,
+            _ => panic!("Invalid Movetype: {}", movetype)
+        }
+    }
+}
+
+#[repr(i8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum Direction {
     North = 8,
     East = 1,
@@ -286,6 +491,8 @@ pub enum Direction {
     SouthEast = -7,
     SouthWest = -9,
     NorthWest = 7,
+    NorthNorth = 16,
+    SouthSouth = -16,
     // Knight
     NorthNorthEast = 17,
     EastNorthEast = 10,
@@ -298,6 +505,8 @@ pub enum Direction {
 
 }
 
+#[repr(u8)]
+#[derive(Clone, Copy, PartialEq)]
 pub enum CastlingRights {
     NoCastling = 0,
     WhiteOO    = 0b0001,
@@ -312,19 +521,54 @@ pub enum CastlingRights {
 }
 
 impl CastlingRights {
-    pub fn cr_rights(side_to_move: u8, castling_rights: u8) -> u8 {
-        (if side_to_move == 0 { CastlingRights::WhiteCastling as u8} else { CastlingRights::BlackCastling as u8 }) & castling_rights
+    pub fn from_u8(cr: u8) -> CastlingRights {
+        match cr {
+            0 => CastlingRights::NoCastling,
+            0b0001 => CastlingRights::WhiteOO,
+            0b0010 => CastlingRights::WhiteOOO,
+            0b0100 => CastlingRights::BlackOO,
+            0b1000 => CastlingRights::BlackOOO,
+            0b0101 => CastlingRights::KingSide,
+            0b1010 => CastlingRights::QueenSide,
+            0b0011 => CastlingRights::WhiteCastling,
+            0b1100 => CastlingRights::BlackCastling,
+            0b1111 => CastlingRights::AnyCastling,
+            _ => panic!("Invalid Castlingtype, {}", cr)
+        }
+    }
+
+    pub fn from_fen_string(cr: String) -> CastlingRights {
+        if cr == "-" {
+            CastlingRights::NoCastling
+        } else {
+            let mut castling_rights_u8 = CastlingRights::NoCastling as u8;
+            for right in cr.split("") {
+                match right {
+                    "K" => castling_rights_u8 |= CastlingRights::WhiteOO as u8,
+                    "Q" => castling_rights_u8 |= CastlingRights::WhiteOOO as u8,
+                    "k" => castling_rights_u8 |= CastlingRights::BlackOO as u8,
+                    "q" => castling_rights_u8 |= CastlingRights::BlackOOO as u8,
+                    "" => {/*Wenn man KQkq splittet kommt "", "K", ... , "" raus dewegen das hier*/}
+                    _ => panic!("Fehler im FEN! Castlingright: \"{}\"", right)
+                }
+            }
+            CastlingRights::from_u8(castling_rights_u8)
+        }  
+    }
+
+    pub fn cr_rights(side_to_move: Color, castling_rights: CastlingRights) -> CastlingRights {
+        CastlingRights::from_u8((if side_to_move == Color::White { CastlingRights::WhiteCastling as u8} else { CastlingRights::BlackCastling as u8 }) & (castling_rights as u8))
     }
     
-    pub fn to_fen(cr: u8) -> String {
-        if cr == 0 {
+    pub fn to_fen(self) -> String {
+        if self == CastlingRights::NoCastling {
             return "-".to_string()
         }
         let mut fen = String::new();
-        fen += if CastlingRights::WhiteOO as u8 & cr != 0 { "K" } else { "" };
-        fen += if CastlingRights::WhiteOOO as u8 & cr != 0 { "Q" } else { "" };
-        fen += if CastlingRights::BlackOO as u8 & cr != 0 { "k" } else { "" };
-        fen += if CastlingRights::BlackOOO as u8 & cr != 0 { "q" } else { "" };
+        fen += if CastlingRights::WhiteOO   as u8 & self as u8 != 0 { "K" } else { "" };
+        fen += if CastlingRights::WhiteOOO  as u8 & self as u8 != 0 { "Q" } else { "" };
+        fen += if CastlingRights::BlackOO   as u8 & self as u8 != 0 { "k" } else { "" };
+        fen += if CastlingRights::BlackOOO  as u8 & self as u8 != 0 { "q" } else { "" };
         
         fen
     }
