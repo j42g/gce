@@ -1,4 +1,6 @@
+use crate::gce::board::types::PieceType::Rook;
 use crate::gce::board::types::*;
+use crate::gce::moves::move_generation::*;
 
 pub(crate) struct NormalBoard {
 
@@ -64,12 +66,53 @@ impl NormalBoard {
 
     }
 
-    pub fn do_move(&mut self, cmove: Move) { // must be a legal move
-        self.half_move_count += 1;
-        self.fifty_move_rule += 1;
-
+    pub fn do_move(&mut self, cmove: Move) -> UndoMoveInfo { // must be a pseudo legal move
+        let captured_piece = self.board[cmove.to_sq().index()];
+        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece);
         match cmove.movetype() {
-            MoveType::Normal => {},
+            MoveType::Normal => {
+                self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
+                self.board[cmove.from_sq().index()] = Piece::NoPiece;
+                if self.castling_rights.any_castling() && (self.board[cmove.to_sq().index()].piecetype() == PieceType::King || self.board[cmove.to_sq().index()].piecetype() == PieceType::Rook || captured_piece.piecetype() == PieceType::Rook ) { // might have to remove castling rights
+                    // king moved
+                    if self.board[cmove.to_sq().index()].piecetype() == PieceType::King {
+                        if self.has_turn == Color::White {
+                            self.castling_rights = self.castling_rights.remove_white_castling();
+                        } else {
+                            self.castling_rights = self.castling_rights.remove_black_castling();
+                        }
+                    }
+                    
+                    // rook moved or captured
+                    if cmove.to_sq() == Square::H1 || cmove.from_sq() == Square::H1  { 
+                        self.castling_rights = self.castling_rights.remove_white_kingside_castling();
+                    }
+                    if cmove.to_sq() == Square::A1 || cmove.from_sq() == Square::A1  { 
+                        self.castling_rights = self.castling_rights.remove_white_queenside_castling();
+                    }
+                    if cmove.to_sq() == Square::H8 || cmove.from_sq() == Square::H8  { 
+                        self.castling_rights = self.castling_rights.remove_black_kingside_castling();
+                    }
+                    if cmove.to_sq() == Square::A8 || cmove.from_sq() == Square::A8  { 
+                        self.castling_rights = self.castling_rights.remove_black_queenside_castling();
+                    }
+                }
+                if self.has_turn == Color::White { // en passant check
+                    if cmove.from_sq().get_rank() == Rank::Rank2 && cmove.to_sq().get_rank() == Rank::Rank4 && self.board[cmove.to_sq().index()].piecetype() == PieceType::Pawn { // pawn moved two squares
+                        self.en_passant = cmove.from_sq().add(Direction::North);
+                    } else {
+                        self.en_passant = Square::NONE;
+                    }
+                } else {
+                    if cmove.from_sq().get_rank() == Rank::Rank7 && cmove.to_sq().get_rank() == Rank::Rank5 && self.board[cmove.to_sq().index()].piecetype() == PieceType::Pawn { // pawn moved two squares
+                        self.en_passant = cmove.from_sq().add(Direction::South);
+                    } else {
+                        self.en_passant = Square::NONE;
+                    }
+                }
+                
+                
+            },
             MoveType::Castling => {
                 self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
                 self.board[cmove.from_sq().index()] = Piece::NoPiece;
@@ -77,34 +120,201 @@ impl NormalBoard {
                 match cmove {
                     Move::WHITE_KINGSIDE_CASTLE  => {
                         self.board[Square::F1.index()] = self.board[Square::H1.index()];
-                        self.board[Square::H1.index()] = Piece::NoPiece
+                        self.board[Square::H1.index()] = Piece::NoPiece;
+                        self.castling_rights = self.castling_rights.remove_white_castling();
                     }
                     Move::WHITE_QUEENSIDE_CASTLE => {
                         self.board[Square::D1.index()] = self.board[Square::A1.index()];
-                        self.board[Square::A1.index()] = Piece::NoPiece
+                        self.board[Square::A1.index()] = Piece::NoPiece;
+                        self.castling_rights = self.castling_rights.remove_white_castling();
                     }
                     Move::BLACK_KINGSIDE_CASTLE  => {
                         self.board[Square::F8.index()] = self.board[Square::H8.index()];
-                        self.board[Square::H8.index()] = Piece::NoPiece
+                        self.board[Square::H8.index()] = Piece::NoPiece;
+                        self.castling_rights = self.castling_rights.remove_black_castling();
                     }
                     Move::BLACK_QUEENSIDE_CASTLE => {
                         self.board[Square::D8.index()] = self.board[Square::A8.index()];
-                        self.board[Square::A8.index()] = Piece::NoPiece
+                        self.board[Square::A8.index()] = Piece::NoPiece;
+                        self.castling_rights = self.castling_rights.remove_black_castling();
                     }
                     _ => panic!("Somehow in Castling Move type, without move being on of the four castles")
                 }
+                self.en_passant = Square::NONE;
             },
-            MoveType::Promotion => {},
-            MoveType::EnPassant => {}
+            MoveType::Promotion => {
+                let promotion_piece = Piece::from_type_and_color(cmove.get_promotion_piece(), self.has_turn);
+                self.board[cmove.to_sq().index()] = promotion_piece;
+                self.board[cmove.from_sq().index()] = Piece::NoPiece;
+                self.en_passant = Square::NONE;
+                // castle rights
+                if captured_piece.piecetype() == PieceType::Rook {
+                    if cmove.to_sq() == Square::H1  { 
+                        self.castling_rights = self.castling_rights.remove_white_kingside_castling();
+                    }
+                    if cmove.to_sq() == Square::A1  { 
+                        self.castling_rights = self.castling_rights.remove_white_queenside_castling();
+                    }
+                    if cmove.to_sq() == Square::H8 { 
+                        self.castling_rights = self.castling_rights.remove_black_kingside_castling();
+                    }
+                    if cmove.to_sq() == Square::A8  { 
+                        self.castling_rights = self.castling_rights.remove_black_queenside_castling();
+                    }
+                }
+            },
+            MoveType::EnPassant => {
+                self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
+                self.board[cmove.from_sq().index()] = Piece::NoPiece;
+
+                let capured_pawn = self.en_passant.add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
+                self.board[capured_pawn.index()] = Piece::NoPiece;
+                self.en_passant = Square::NONE;
+            }
         }
+        self.half_move_count += 1;
+        self.fifty_move_rule += 1;
+        self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
+        undo_move_info
     }
 
-    pub fn undo_move() {
-        // TODO
+    pub fn undo_move(&mut self, undo_move_info: UndoMoveInfo) {
+        let captured_piece = undo_move_info.get_captured_piece();
+        let cmove = undo_move_info.get_cmove();
+
+        self.en_passant = undo_move_info.get_enpassant_before();
+        self.castling_rights = undo_move_info.get_castling_rights();
+
+        match cmove.movetype() {
+            MoveType::Normal => {
+                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
+                self.board[cmove.to_sq().index()] = captured_piece;
+            },
+            MoveType::Castling => {
+                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
+                self.board[cmove.to_sq().index()] = captured_piece;
+                if self.has_turn == Color::Black { // white moved
+                    if cmove.to_sq() == Square::G1 { // was kingside castle
+                        self.board[Square::H1.index()] = Piece::WRook;
+                        self.board[Square::F1.index()] = Piece::NoPiece;
+                    } else { // was queenside castle
+                        self.board[Square::A1.index()] = Piece::WRook;
+                        self.board[Square::D1.index()] = Piece::NoPiece;
+                    }
+                } else { // black moved
+                    if cmove.to_sq() == Square::G8 { // was kingside castle
+                        self.board[Square::H8.index()] = Piece::BRook;
+                        self.board[Square::F8.index()] = Piece::NoPiece;
+                    } else { // was queenside castle
+                        self.board[Square::A8.index()] = Piece::BRook;
+                        self.board[Square::D8.index()] = Piece::NoPiece;
+                    }
+                }
+            },
+            MoveType::EnPassant => {
+                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
+                self.board[cmove.to_sq().index()] = captured_piece;
+                if self.has_turn == Color::Black { // white moved
+                    self.board[self.en_passant.add(Direction::South).index()] = Piece::BPawn;
+                } else { // black moved
+                    self.board[self.en_passant.add(Direction::North).index()] = Piece::WPawn;
+                }
+            },
+            MoveType::Promotion => {
+                self.board[cmove.from_sq().index()] = if self.has_turn == Color::Black {Piece::WPawn} else {Piece::BPawn};
+                self.board[cmove.to_sq().index()] = captured_piece;
+            },
+        }
+        self.half_move_count -= 1;
+        self.fifty_move_rule -= 1;
+        self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
     }
 
-    fn compute_attacked_sqs() {
+    pub fn is_attacked(&self, square: Square, attacking_side: Color) -> bool {
+        let pawn_left;
+        let pawn_right;
+        let king;
+        let queen;
+        let rook;
+        let bishop;
+        let knight;
+        let pawn;
+        match attacking_side {
+            Color::White => {
+                pawn_left = Direction::SouthWest;
+                pawn_right = Direction::SouthEast;
+                king = Piece::WKing;
+                queen = Piece::WQueen;
+                rook = Piece::WRook;
+                bishop = Piece::WBishop;
+                knight = Piece::WKnight;
+                pawn = Piece::WPawn;
+            },
+            Color::Black => {
+                pawn_left = Direction::NorthWest;
+                pawn_right = Direction::NorthEast;
+                king = Piece::BKing;
+                queen = Piece::BQueen;
+                rook = Piece::BRook;
+                bishop = Piece::BBishop;
+                knight = Piece::BKnight;
+                pawn = Piece::BPawn;
+            }
+        }
+        // kings
+        for pos_sq in KING_MOVES[square.index()] {
+            if self.board[pos_sq.index()] == king { return true }
+        }
 
+        // knights
+        for pos_sq in KNIGHT_MOVES[square.index()] {
+            if self.board[pos_sq.index()] == knight { return true }
+        }
+
+        // pawns
+        if square.get_file() != File::AFile {
+            if self.board[square.add(pawn_left).index()] == pawn { return true }
+        }
+        if square.get_file() != File::HFile {
+            if self.board[square.add(pawn_right).index()] == pawn { return true }
+        }
+
+        // straights
+        const DIRECTIONS_S_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
+        let mut curr_pos_i8;
+        for direction in DIRECTIONS_S_I8 {
+            curr_pos_i8 = square.to_i8();
+            loop {
+                if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
+                    || (direction == Direction::East as i8 && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || (direction == Direction::South as i8 && curr_pos_i8 < 8)
+                    || (direction == Direction::West as i8 && curr_pos_i8 & 0x7 == 0) {
+                    break;
+                } 
+                curr_pos_i8 += direction;
+                if self.board[curr_pos_i8 as usize] == rook || self.board[curr_pos_i8 as usize] == queen { return true }
+                else if self.board[curr_pos_i8 as usize] != Piece::NoPiece { break }
+            }
+        }
+
+        // diagonals
+        const DIRECTIONS_D_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
+        let mut curr_pos_i8;
+        for direction in DIRECTIONS_D_I8 {
+            curr_pos_i8 = square.to_i8();
+            loop {
+                if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
+                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
+                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
+                    break;
+                } 
+                curr_pos_i8 += direction;
+                if self.board[curr_pos_i8 as usize] == bishop || self.board[curr_pos_i8 as usize] == queen { return true }
+                else if self.board[curr_pos_i8 as usize] != Piece::NoPiece { break }
+            }
+        }
+        false
     }
 
     pub fn side_to_move(&self) -> Color {

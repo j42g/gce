@@ -1,3 +1,4 @@
+// piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]
 pub enum Piece {
@@ -11,6 +12,10 @@ pub enum Piece {
 }
 
 impl Piece {
+    pub fn from_type_and_color(piecetype: PieceType, color: Color) -> Piece {
+        Piece::from_u8(((color as u8) << 3) | (piecetype as u8))
+    }
+
     pub fn piecetype(self) -> PieceType {
         PieceType::from_u8((self as u8) & 0b111)
     }
@@ -53,7 +58,7 @@ impl Piece {
             12 => Piece::BRook,
             13 => Piece::BQueen,
             14 => Piece::BKing,
-            _ => { println!("Invalid piece: {}", piece); Piece::NoPiece }
+            _ => { panic!("Invalid piece: {}", piece); Piece::NoPiece }
         }
     }
 
@@ -99,7 +104,7 @@ impl PieceType {
             4 => PieceType::Rook,
             5 => PieceType::Queen,
             6 => PieceType::King,
-            _ => panic!("Invalid Piecetype")
+            _ => panic!("Invalid Piecetype, {}", piecetype)
         }
     }
     
@@ -405,7 +410,7 @@ impl Move {
         let mut move_code: u16 = 0;
         if move_string.len() == 5 {
             move_code |= (PieceType::from_string(move_string.chars().nth(4).unwrap().to_string()) - 2) << 12;
-            move_code |= MoveType::EnPassant as u16;
+            move_code |= MoveType::Promotion as u16;
         }
         move_code |=   Square::from_string(move_string[2..4].to_string()).0 as u16; // to square
         move_code |= ((Square::from_string(move_string[0..2].to_string()).0) as u16) << 6; // from square
@@ -427,18 +432,20 @@ impl Move {
     }
 
     pub fn make_move_promotion(from_sq: Square, to_sq: Square, piecetype: PieceType) -> Move {
-        Move( ((MoveType::Promotion as u16) << 14) | ((piecetype as u16 - 2) << 12) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::Promotion as u16) | ((piecetype as u16 - 2) << 12) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
     pub fn make_move_enpassant(from_sq: Square, to_sq: Square) -> Move {
-        Move( ((MoveType::EnPassant as u16) << 14) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::EnPassant as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
     pub fn make_move_castling(from_sq: Square, to_sq: Square) -> Move {
-        Move( ((MoveType::Castling as u16) << 14) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::Castling as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
-
+    pub fn get_promotion_piece(self) -> PieceType {
+        PieceType::from_u8((((self.0 >> 12) & 0b11) + 2) as u8)
+    }
 
     pub fn from_sq(self) -> Square {
         Square(((self.0 >> 6) & 0x3F) as u8 )
@@ -517,7 +524,15 @@ pub enum CastlingRights {
     QueenSide  = 0b1010,
     WhiteCastling = 0b0011,
     BlackCastling = 0b1100,
-    AnyCastling= 0b1111
+    AnyCastling= 0b1111,
+
+    // other
+    Kq  = 0b1001,
+    Qk  = 0b0110,
+    KQk = 0b0111,
+    KQq = 0b1011,
+    Kkq = 0b1101,
+    Qkq = 0b1110
 }
 
 impl CastlingRights {
@@ -533,6 +548,13 @@ impl CastlingRights {
             0b0011 => CastlingRights::WhiteCastling,
             0b1100 => CastlingRights::BlackCastling,
             0b1111 => CastlingRights::AnyCastling,
+            0b1001 => CastlingRights::Kq,
+            0b0110 => CastlingRights::Qk,
+            0b0111 => CastlingRights::KQk,
+            0b1011 => CastlingRights::KQq,
+            0b1101 => CastlingRights::Kkq,
+            0b1110 => CastlingRights::Qkq,
+            
             _ => panic!("Invalid Castlingtype, {}", cr)
         }
     }
@@ -556,8 +578,56 @@ impl CastlingRights {
         }  
     }
 
-    pub fn cr_rights(side_to_move: Color, castling_rights: CastlingRights) -> CastlingRights {
-        CastlingRights::from_u8((if side_to_move == Color::White { CastlingRights::WhiteCastling as u8} else { CastlingRights::BlackCastling as u8 }) & (castling_rights as u8))
+    pub fn any_castling(self) -> bool {
+        (self as u8) != 0
+    }
+
+    pub fn any_white_castling(self) -> bool {
+        (self as u8) & 0b0011 != 0
+    }
+
+    pub fn any_black_castling(self) -> bool {
+        (self as u8) & 0b1100 != 0
+    }
+
+    pub fn can_white_kingside_castle(self) -> bool {
+        (self as u8) & 0b0001 != 0
+    }
+
+    pub fn can_black_kingside_castle(self) -> bool {
+        (self as u8) & 0b0100 != 0
+    }
+
+    pub fn can_white_queenside_castle(self) -> bool {
+        (self as u8) & 0b0010 != 0
+    }
+
+    pub fn can_queen_queenside_castle(self) -> bool {
+        (self as u8) & 0b1000 != 0
+    }
+
+    pub fn remove_white_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b1100)
+    }
+
+    pub fn remove_black_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b0011)
+    }
+
+    pub fn remove_white_kingside_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b1110)
+    }
+
+    pub fn remove_black_kingside_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b1011)
+    }
+
+    pub fn remove_white_queenside_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b1101)
+    }
+
+    pub fn remove_black_queenside_castling(self) -> CastlingRights {
+        CastlingRights::from_u8((self as u8) & 0b0111)
     }
     
     pub fn to_fen(self) -> String {
@@ -573,4 +643,29 @@ impl CastlingRights {
         fen
     }
     
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece);
+
+impl UndoMoveInfo {
+    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece) -> UndoMoveInfo {
+        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece)
+    }
+
+    pub fn get_castling_rights(self) -> CastlingRights {
+        self.0
+    }
+
+    pub fn get_enpassant_before(self) -> Square {
+        self.1
+    }
+
+    pub fn get_cmove(self) -> Move {
+        self.2
+    }
+
+    pub fn get_captured_piece(self) -> Piece {
+        self.3
+    }
 }
