@@ -1,4 +1,5 @@
-use crate::gce::board::types::PieceType::Rook;
+use std::num::FpCategory::Normal;
+
 use crate::gce::board::types::*;
 use crate::gce::moves::move_generation::*;
 
@@ -9,8 +10,8 @@ pub(crate) struct NormalBoard {
     castling_rights: CastlingRights,
     en_passant: Square,
     fifty_move_rule: u8, // moves since pawn push or capture
-    half_move_count: u16
-    
+    half_move_count: u16,
+    in_check: bool, // is side that has to move now in check
 
 }
 
@@ -54,21 +55,26 @@ impl NormalBoard {
         };
         let fifty_move_rule = split_fen.get(4).unwrap().parse::<u8>().unwrap();
         let half_move_count = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
+        let in_check = false;
 
-        NormalBoard {
+        let mut board = NormalBoard {
             board,
             has_turn,
             castling_rights: castling_rights,
             en_passant,
             fifty_move_rule,
-            half_move_count
-        }
+            half_move_count,
+            in_check,
+        };
+        board.update_in_check();
+        board
+
 
     }
 
     pub fn do_move(&mut self, cmove: Move) -> UndoMoveInfo { // must be a pseudo legal move
         let captured_piece = self.board[cmove.to_sq().index()];
-        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece);
+        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check);
         match cmove.movetype() {
             MoveType::Normal => {
                 self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
@@ -110,8 +116,11 @@ impl NormalBoard {
                         self.en_passant = Square::NONE;
                     }
                 }
-                
-                
+                if captured_piece == Piece::NoPiece && self.board[cmove.to_sq().index()].piecetype() != PieceType::Pawn {
+                    self.fifty_move_rule += 1;
+                } else {
+                    self.fifty_move_rule = 0;
+                }
             },
             MoveType::Castling => {
                 self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
@@ -141,6 +150,7 @@ impl NormalBoard {
                     _ => panic!("Somehow in Castling Move type, without move being on of the four castles")
                 }
                 self.en_passant = Square::NONE;
+                self.fifty_move_rule += 1;
             },
             MoveType::Promotion => {
                 let promotion_piece = Piece::from_type_and_color(cmove.get_promotion_piece(), self.has_turn);
@@ -162,6 +172,7 @@ impl NormalBoard {
                         self.castling_rights = self.castling_rights.remove_black_queenside_castling();
                     }
                 }
+                self.fifty_move_rule = 0;
             },
             MoveType::EnPassant => {
                 self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
@@ -170,10 +181,11 @@ impl NormalBoard {
                 let capured_pawn = self.en_passant.add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
                 self.board[capured_pawn.index()] = Piece::NoPiece;
                 self.en_passant = Square::NONE;
+                self.fifty_move_rule = 0;
             }
         }
         self.half_move_count += 1;
-        self.fifty_move_rule += 1;
+        self.update_in_check();
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
         undo_move_info
     }
@@ -184,6 +196,8 @@ impl NormalBoard {
 
         self.en_passant = undo_move_info.get_enpassant_before();
         self.castling_rights = undo_move_info.get_castling_rights();
+        self.fifty_move_rule = undo_move_info.get_fifty_move_rule();
+        self.in_check = undo_move_info.in_check();
 
         match cmove.movetype() {
             MoveType::Normal => {
@@ -226,7 +240,6 @@ impl NormalBoard {
             },
         }
         self.half_move_count -= 1;
-        self.fifty_move_rule -= 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
     }
 
@@ -315,6 +328,20 @@ impl NormalBoard {
             }
         }
         false
+    }
+
+    fn update_in_check(&mut self) { // checks whether color with has_turn is in check
+        self.in_check = if self.has_turn == Color::White {
+            let king_sq = self.get_sq_of(Piece::WKing)[0];
+            self.is_attacked(king_sq, Color::Black)
+        } else {
+            let king_sq = self.get_sq_of(Piece::BKing)[0];
+            self.is_attacked(king_sq, Color::White)
+        }
+    }
+
+    pub fn in_check(&self) -> bool {
+        self.in_check
     }
 
     pub fn side_to_move(&self) -> Color {

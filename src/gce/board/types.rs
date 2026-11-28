@@ -646,11 +646,11 @@ impl CastlingRights {
 }
 
 #[derive(Clone, Copy, PartialEq)]
-pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece);
+pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool);
 
 impl UndoMoveInfo {
-    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece) -> UndoMoveInfo {
-        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece)
+    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool) -> UndoMoveInfo {
+        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check)
     }
 
     pub fn get_castling_rights(self) -> CastlingRights {
@@ -667,5 +667,13 @@ impl UndoMoveInfo {
 
     pub fn get_captured_piece(self) -> Piece {
         self.3
+    }
+
+    pub fn get_fifty_move_rule(self) -> u8 {
+        self.4
+    }
+
+    pub fn in_check(self) -> bool {
+        self.5
     }
 }

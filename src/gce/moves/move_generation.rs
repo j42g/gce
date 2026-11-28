@@ -291,12 +291,11 @@ pub(crate) fn generate_all_moves(board: &NormalBoard, move_list: &mut [Move; MOV
 
 pub(crate) fn generate_legal_moves(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
     let side_to_move = board.side_to_move();
-    let not_side_to_move = if side_to_move == Color::White {Color::Black} else {Color::White};
+    //let not_side_to_move = if side_to_move == Color::White {Color::Black} else {Color::White};
     let start_index = *index;
-    let slot_before = move_list[141];
     generate_all_moves(board, move_list, index);
     let king = if side_to_move == Color::White {Piece::WKing} else {Piece::BKing};
-    let king_sq = board.get_sq_of(king)[0];
+    //let king_sq = board.get_sq_of(king)[0];
     let mut write_index = start_index;
     let mut undo_move_info;
     for read_index in start_index..*index {
@@ -331,16 +330,9 @@ pub(crate) fn generate_legal_moves(board: &mut NormalBoard, move_list: &mut [Mov
             continue;
         }
         undo_move_info = board.do_move(move_list[read_index]);
-        if board.at_sq(move_list[read_index].to_sq()) == king { // if king moved
-            if !board.is_attacked(move_list[read_index].to_sq(), not_side_to_move) { // new king position not attacked, move legal
-                    move_list[write_index] = move_list[read_index];
-                    write_index += 1;
-            }
-        } else {
-            if !board.is_attacked(king_sq, not_side_to_move) {
-                move_list[write_index] = move_list[read_index];
-                write_index += 1;
-            }
+        if !board.in_check() {
+            move_list[write_index] = move_list[read_index];
+            write_index += 1;
         }
         board.undo_move(undo_move_info);
     }
@@ -350,6 +342,48 @@ pub(crate) fn generate_legal_moves(board: &mut NormalBoard, move_list: &mut [Mov
 fn move_dest_empty_or_capture(board: &NormalBoard, side_to_move: Color, piece_dest: Square) -> bool { // basically cannot capture own pieces. Maybe move to board
     let piece_at_dest = board.at_sq(piece_dest);
     (piece_at_dest == Piece::NoPiece) || (piece_at_dest.color() != side_to_move)
+}
+
+pub fn play_all_possible_to_depth(curr_depth: usize, max_depth: usize, counter: &mut u32, rec_counter: &mut u32, board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, data: &mut Vec<(String, u32)>) {
+    let start_index = *index;
+    generate_legal_moves(board, move_list, index);
+    let mut undo_info: UndoMoveInfo;
+    for i in start_index..*index {
+        if curr_depth == 0 {
+            *rec_counter = 0;
+        }
+        // if *counter > 8287000 {println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
+        // println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
+        //let before = board.to_fen();
+        let undo_info = board.do_move(move_list[i]);
+        // println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
+        // if *counter > 8287000 {println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
+        if curr_depth < max_depth - 1 {
+            //let before = board.to_fen();
+            play_all_possible_to_depth(curr_depth + 1, max_depth, counter, rec_counter, board, move_list, index, data);
+            /*if before != board.to_fen() {
+                println!("Before: {}, After: {}", before, board.to_fen());
+            }*/
+        } else {
+            *counter += 1;
+            *rec_counter += 1;
+        }
+        if curr_depth == 0 {
+            // println!("{}, {}", move_list[i].to_string(), *rec_counter);
+            data.push((move_list[i].to_string(), *rec_counter));
+        }
+        // if *counter > 8287000  {println!("Before undo move: {}, we have: {}", undo_info.get_cmove().to_string(), board.to_fen());}
+        //println!("Before undo move: {}, we have: {}", undo_info.get_cmove().to_string(), board.to_fen());
+        board.undo_move(undo_info);
+        /*if before != board.to_fen() {
+            println!("Before: {}, After: {}", before, board.to_fen());
+            println!("Move: {}", move_list[i].to_string());
+            panic!();
+        }*/
+        //println!("Undid move: {}, resulting in: {}", undo_info.get_cmove().to_string(), board.to_fen());
+        // if *counter > 8287000 { println!("Undid move: {}, resulting in: {}", undo_info.get_cmove().to_string(), board.to_fen());}
+    }
+    *index = start_index;
 }
 
 
@@ -649,45 +683,28 @@ use super::*;
         assert!(counter == 4387586);
     }
 
-    pub fn play_all_possible_to_depth(curr_depth: usize, max_depth: usize, counter: &mut u32, rec_counter: &mut u32, board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, data: &mut Vec<(String, u32)>) {
-        let start_index = *index;
-        generate_legal_moves(board, move_list, index);
-        let mut undo_info: UndoMoveInfo;
-        for i in start_index..*index {
-            if curr_depth == 0 {
-                *rec_counter = 0;
-            }
-            // if *counter > 8287000 {println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
-            // println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
-            //let before = board.to_fen();
-            let undo_info = board.do_move(move_list[i]);
-            // println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
-            // if *counter > 8287000 {println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
-            if curr_depth < max_depth - 1 {
-                //let before = board.to_fen();
-                play_all_possible_to_depth(curr_depth + 1, max_depth, counter, rec_counter, board, move_list, index, data);
-                /*if before != board.to_fen() {
-                    println!("Before: {}, After: {}", before, board.to_fen());
-                }*/
-            } else {
-                *counter += 1;
-                *rec_counter += 1;
-            }
-            if curr_depth == 0 {
-                // println!("{}, {}", move_list[i].to_string(), *rec_counter);
-                data.push((move_list[i].to_string(), *rec_counter));
-            }
-            // if *counter > 8287000  {println!("Before undo move: {}, we have: {}", undo_info.get_cmove().to_string(), board.to_fen());}
-            //println!("Before undo move: {}, we have: {}", undo_info.get_cmove().to_string(), board.to_fen());
-            board.undo_move(undo_info);
-            /*if before != board.to_fen() {
-                println!("Before: {}, After: {}", before, board.to_fen());
-                println!("Move: {}", move_list[i].to_string());
-                panic!();
-            }*/
-            //println!("Undid move: {}, resulting in: {}", undo_info.get_cmove().to_string(), board.to_fen());
-            // if *counter > 8287000 { println!("Undid move: {}, resulting in: {}", undo_info.get_cmove().to_string(), board.to_fen());}
-        }
-        *index = start_index;
+    #[test]
+    pub fn test_checkmate() {
+        let mut a = NormalBoard::from_fen("r3k3/8/8/8/8/8/3PPP2/4K3 b q - 0 1");
+        // a.do_move(Move::from_string("a1b1".to_string()));
+        //a.do_move(Move::from_string("h3g2".to_string()));
+        //a.do_move(Move::from_string("a2a3".to_string()));
+        //println!("{}", a.to_fen());
+        //a.do_move(Move::from_string("g2h1b".to_string()));
+        //println!("{}", a.to_fen());
+        let mut played_moves: Vec<UndoMoveInfo> = Vec::with_capacity(8);
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        let mut counter = 0;
+        let mut rec_counter = 0;
+        let mut data = Vec::new();
+        play_all_possible_to_depth(0, 4, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data);
+        /*println!("Total moves: {}", counter);
+        data.sort();
+        for i in data {
+            println!("{}, {}", i.0, i.1);
+        }*/
+        assert!(counter == 16172);
     }
+
 }
