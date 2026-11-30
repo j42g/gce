@@ -3,7 +3,7 @@ use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
 
 
-pub const MOVE_ARRAY_SIZE: usize = 512;
+pub const MOVE_ARRAY_SIZE: usize = 4096;
 pub const KING_MOVES: [&[Square]; 64] = [&[Sq::A2, Sq::B1, Sq::B2], &[Sq::A1, Sq::A2, Sq::B2, Sq::C1, Sq::C2], &[Sq::B1, Sq::B2, Sq::C2, Sq::D1, Sq::D2], &[Sq::C1, Sq::C2, Sq::D2, Sq::E1, Sq::E2], &[Sq::D1, Sq::D2, Sq::E2, Sq::F1, Sq::F2], &[Sq::E1, Sq::E2, Sq::F2, Sq::G1, Sq::G2], &[Sq::F1, Sq::F2, Sq::G2, Sq::H1, Sq::H2], &[Sq::G1, Sq::G2, Sq::H2], &[Sq::A1, Sq::A3, Sq::B1, Sq::B2, Sq::B3], &[Sq::A1, Sq::A2, Sq::A3, Sq::B1, Sq::B3, Sq::C1, Sq::C2, Sq::C3], &[Sq::B1, Sq::B2, Sq::B3, Sq::C1, Sq::C3, Sq::D1, Sq::D2, Sq::D3], &[Sq::C1, Sq::C2, Sq::C3, Sq::D1, Sq::D3, Sq::E1, Sq::E2, Sq::E3], &[Sq::D1, Sq::D2, Sq::D3, Sq::E1, Sq::E3, Sq::F1, Sq::F2, Sq::F3], &[Sq::E1, Sq::E2, Sq::E3, Sq::F1, Sq::F3, Sq::G1, Sq::G2, Sq::G3], &[Sq::F1, Sq::F2, Sq::F3, Sq::G1, Sq::G3, Sq::H1, Sq::H2, Sq::H3], &[Sq::G1, Sq::G2, Sq::G3, Sq::H1, Sq::H3], &[Sq::A2, Sq::A4, Sq::B2, Sq::B3, Sq::B4], &[Sq::A2, Sq::A3, Sq::A4, Sq::B2, Sq::B4, Sq::C2, Sq::C3, Sq::C4], &[Sq::B2, Sq::B3, Sq::B4, Sq::C2, Sq::C4, Sq::D2, Sq::D3, Sq::D4], &[Sq::C2, Sq::C3, Sq::C4, Sq::D2, Sq::D4, Sq::E2, Sq::E3, Sq::E4], &[Sq::D2, Sq::D3, Sq::D4, Sq::E2, Sq::E4, Sq::F2, Sq::F3, Sq::F4], &[Sq::E2, Sq::E3, Sq::E4, Sq::F2, Sq::F4, Sq::G2, Sq::G3, Sq::G4], &[Sq::F2, Sq::F3, Sq::F4, Sq::G2, Sq::G4, Sq::H2, Sq::H3, Sq::H4], &[Sq::G2, Sq::G3, Sq::G4, Sq::H2, Sq::H4], &[Sq::A3, Sq::A5, Sq::B3, Sq::B4, Sq::B5], &[Sq::A3, Sq::A4, Sq::A5, Sq::B3, Sq::B5, Sq::C3, Sq::C4, Sq::C5], &[Sq::B3, Sq::B4, Sq::B5, Sq::C3, Sq::C5, Sq::D3, Sq::D4, Sq::D5], &[Sq::C3, Sq::C4, Sq::C5, Sq::D3, Sq::D5, Sq::E3, Sq::E4, Sq::E5], &[Sq::D3, Sq::D4, Sq::D5, Sq::E3, Sq::E5, Sq::F3, Sq::F4, Sq::F5], &[Sq::E3, Sq::E4, Sq::E5, Sq::F3, Sq::F5, Sq::G3, Sq::G4, Sq::G5], &[Sq::F3, Sq::F4, Sq::F5, Sq::G3, Sq::G5, Sq::H3, Sq::H4, Sq::H5], &[Sq::G3, Sq::G4, Sq::G5, Sq::H3, Sq::H5], &[Sq::A4, Sq::A6, Sq::B4, Sq::B5, Sq::B6], &[Sq::A4, Sq::A5, Sq::A6, Sq::B4, Sq::B6, Sq::C4, Sq::C5, Sq::C6], &[Sq::B4, Sq::B5, Sq::B6, Sq::C4, Sq::C6, Sq::D4, Sq::D5, Sq::D6], &[Sq::C4, Sq::C5, Sq::C6, Sq::D4, Sq::D6, Sq::E4, Sq::E5, Sq::E6], &[Sq::D4, Sq::D5, Sq::D6, Sq::E4, Sq::E6, Sq::F4, Sq::F5, Sq::F6], &[Sq::E4, Sq::E5, Sq::E6, Sq::F4, Sq::F6, Sq::G4, Sq::G5, Sq::G6], &[Sq::F4, Sq::F5, Sq::F6, Sq::G4, Sq::G6, Sq::H4, Sq::H5, Sq::H6], &[Sq::G4, Sq::G5, Sq::G6, Sq::H4, Sq::H6], &[Sq::A5, Sq::A7, Sq::B5, Sq::B6, Sq::B7], &[Sq::A5, Sq::A6, Sq::A7, Sq::B5, Sq::B7, Sq::C5, Sq::C6, Sq::C7], &[Sq::B5, Sq::B6, Sq::B7, Sq::C5, Sq::C7, Sq::D5, Sq::D6, Sq::D7], &[Sq::C5, Sq::C6, Sq::C7, Sq::D5, Sq::D7, Sq::E5, Sq::E6, Sq::E7], &[Sq::D5, Sq::D6, Sq::D7, Sq::E5, Sq::E7, Sq::F5, Sq::F6, Sq::F7], &[Sq::E5, Sq::E6, Sq::E7, Sq::F5, Sq::F7, Sq::G5, Sq::G6, Sq::G7], &[Sq::F5, Sq::F6, Sq::F7, Sq::G5, Sq::G7, Sq::H5, Sq::H6, Sq::H7], &[Sq::G5, Sq::G6, Sq::G7, Sq::H5, Sq::H7], &[Sq::A6, Sq::A8, Sq::B6, Sq::B7, Sq::B8], &[Sq::A6, Sq::A7, Sq::A8, Sq::B6, Sq::B8, Sq::C6, Sq::C7, Sq::C8], &[Sq::B6, Sq::B7, Sq::B8, Sq::C6, Sq::C8, Sq::D6, Sq::D7, Sq::D8], &[Sq::C6, Sq::C7, Sq::C8, Sq::D6, Sq::D8, Sq::E6, Sq::E7, Sq::E8], &[Sq::D6, Sq::D7, Sq::D8, Sq::E6, Sq::E8, Sq::F6, Sq::F7, Sq::F8], &[Sq::E6, Sq::E7, Sq::E8, Sq::F6, Sq::F8, Sq::G6, Sq::G7, Sq::G8], &[Sq::F6, Sq::F7, Sq::F8, Sq::G6, Sq::G8, Sq::H6, Sq::H7, Sq::H8], &[Sq::G6, Sq::G7, Sq::G8, Sq::H6, Sq::H8], &[Sq::A7, Sq::B7, Sq::B8], &[Sq::A7, Sq::A8, Sq::B7, Sq::C7, Sq::C8], &[Sq::B7, Sq::B8, Sq::C7, Sq::D7, Sq::D8], &[Sq::C7, Sq::C8, Sq::D7, Sq::E7, Sq::E8], &[Sq::D7, Sq::D8, Sq::E7, Sq::F7, Sq::F8], &[Sq::E7, Sq::E8, Sq::F7, Sq::G7, Sq::G8], &[Sq::F7, Sq::F8, Sq::G7, Sq::H7, Sq::H8], &[Sq::G7, Sq::G8, Sq::H7]];
 
 pub(crate) fn generate_king_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
@@ -290,12 +290,10 @@ pub(crate) fn generate_all_moves(board: &NormalBoard, move_list: &mut [Move; MOV
 }
 
 pub(crate) fn generate_legal_moves(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
-    let side_to_move = board.side_to_move();
     //let not_side_to_move = if side_to_move == Color::White {Color::Black} else {Color::White};
     let start_index = *index;
     generate_all_moves(board, move_list, index);
-    let king = if side_to_move == Color::White {Piece::WKing} else {Piece::BKing};
-    //let king_sq = board.get_sq_of(king)[0];
+    let king = if board.side_to_move() == Color::White {Piece::WKing} else {Piece::BKing};
     let mut write_index = start_index;
     let mut undo_move_info;
     for read_index in start_index..*index {
@@ -330,7 +328,8 @@ pub(crate) fn generate_legal_moves(board: &mut NormalBoard, move_list: &mut [Mov
             continue;
         }
         undo_move_info = board.do_move(move_list[read_index]);
-        if !board.in_check() {
+        let king_sq = board.get_sq_of(king)[0];
+        if !board.is_attacked(king_sq, board.side_to_move()) {
             move_list[write_index] = move_list[read_index];
             write_index += 1;
         }
@@ -390,9 +389,6 @@ pub fn play_all_possible_to_depth(curr_depth: usize, max_depth: usize, counter: 
 
 #[cfg(test)]
 mod tests {
-    use std::vec;
-
-use crate::gce::board;
 
 use super::*;
 
@@ -680,7 +676,8 @@ use super::*;
         for i in data {
             println!("{}, {}", i.0, i.1);
         }*/
-        assert!(counter == 4387586);
+        assert!(counter == 4387586);  // max_depth = 4
+        // assert!(counter == 183872225); // max_depth = 5
     }
 
     #[test]

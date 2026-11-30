@@ -1,3 +1,5 @@
+use crate::gce::{board::normal_board::NormalBoard, moves::move_generation::{MOVE_ARRAY_SIZE, generate_legal_moves}};
+
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
 #[derive(Clone, Copy, PartialEq)]
@@ -58,7 +60,7 @@ impl Piece {
             12 => Piece::BRook,
             13 => Piece::BQueen,
             14 => Piece::BKing,
-            _ => { panic!("Invalid piece: {}", piece); Piece::NoPiece }
+            _ => { panic!("Invalid piece: {}", piece); }
         }
     }
 
@@ -406,23 +408,25 @@ impl Move {
     pub const BLACK_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::G8.0 as u16));
     pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::C8.0 as u16));
 
-    pub fn from_string(move_string: String) -> Move {
-        let mut move_code: u16 = 0;
-        if move_string.len() == 5 {
-            move_code |= (PieceType::from_string(move_string.chars().nth(4).unwrap().to_string()) - 2) << 12;
-            move_code |= MoveType::Promotion as u16;
+    pub fn from_string(board: &mut NormalBoard, move_string: String) -> Move {
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut index = 0;
+        generate_legal_moves(board, &mut move_list, &mut index);
+        for i in 0..index {
+            if move_list[i].to_string() == move_string {
+                return move_list[i];
+            }
         }
-        move_code |=   Square::from_string(move_string[2..4].to_string()).0 as u16; // to square
-        move_code |= ((Square::from_string(move_string[0..2].to_string()).0) as u16) << 6; // from square
-        Move(move_code)
-
+        MOVE_NONE
     }
 
     pub fn to_string(self) -> String {
         let mut move_string = self.from_sq().to_string();
         move_string += &self.to_sq().to_string();
-        if (self.0 >> 14) & 3 == 1 {
-            move_string += &PieceType::from_u8((((self.0 >> 12) & 3) + 2) as u8).to_string()
+        if (self.0 >> 12) & 0b11 != 0 {
+            let piecetype = PieceType::from_u8((((self.0 >> 12) & 3) + 2) as u8).to_string();
+            move_string += &piecetype;
+             
         }
         move_string
     }
@@ -602,7 +606,7 @@ impl CastlingRights {
         (self as u8) & 0b0010 != 0
     }
 
-    pub fn can_queen_queenside_castle(self) -> bool {
+    pub fn can_black_queenside_castle(self) -> bool {
         (self as u8) & 0b1000 != 0
     }
 
@@ -675,5 +679,66 @@ impl UndoMoveInfo {
 
     pub fn in_check(self) -> bool {
         self.5
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
+pub struct MoveEval(Move, i32);
+
+impl MoveEval {
+    pub fn create(cmove: Move, eval: i32) -> MoveEval {
+        MoveEval(cmove, eval)
+    }
+
+    pub fn get_cmove(&self) -> Move {
+        self.0
+    }
+
+    pub fn get_eval(&self) -> i32 {
+        self.1
+    }
+}
+
+pub struct VariationEval(Vec<Move>, i32);
+
+pub const VARIATION_EVAL_NONE: VariationEval = VariationEval(Vec::new(), 0);
+
+impl VariationEval {
+    pub fn create(cmove: Vec<Move>, eval: i32) -> VariationEval {
+        VariationEval(cmove, eval)
+    }
+
+    pub fn get_cmove(&self) -> &Vec<Move> {
+        &self.0
+    }
+
+    pub fn push_move(&mut self, cmove: Move, eval: i32) {
+        self.0.push(cmove);
+        self.1 = eval;
+    }
+
+    pub fn get_eval(&self) -> i32 {
+        self.1
+    }
+
+    pub fn flip(&mut self) {
+        self.1 = -self.1;
+    }
+
+    pub fn prepend_move(&mut self, cmove: Move) {
+        self.0.insert(0, cmove);
+    }
+
+    pub fn get_first_move(&self) -> Option<&Move> {
+        self.0.first()
+    }
+
+    pub fn to_string(&self) -> String {
+        let mut s = format!("Eval: {}, ", self.1);
+        for cmove in &self.0 {
+            s += &cmove.to_string();
+            s += " ";
+        }
+        s
     }
 }

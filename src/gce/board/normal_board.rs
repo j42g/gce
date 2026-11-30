@@ -1,8 +1,7 @@
-use std::num::FpCategory::Normal;
-
 use crate::gce::board::types::*;
 use crate::gce::moves::move_generation::*;
 
+#[derive(Clone)]
 pub(crate) struct NormalBoard {
 
     board: [Piece; 64],
@@ -10,8 +9,13 @@ pub(crate) struct NormalBoard {
     castling_rights: CastlingRights,
     en_passant: Square,
     fifty_move_rule: u8, // moves since pawn push or capture
-    half_move_count: u16,
+    ply: u16,
     in_check: bool, // is side that has to move now in check
+
+    white_king: Square,
+    black_king: Square,
+    white_pieces: [Square; 16],
+    black_pieces: [Square; 16]
 
 }
 
@@ -57,13 +61,19 @@ impl NormalBoard {
         let half_move_count = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
         let in_check = false;
 
+        for piece in board {
+            if piece.color() == Color::White {
+                
+            }
+        }
+
         let mut board = NormalBoard {
             board,
             has_turn,
             castling_rights: castling_rights,
             en_passant,
             fifty_move_rule,
-            half_move_count,
+            ply: half_move_count,
             in_check,
         };
         board.update_in_check();
@@ -184,9 +194,9 @@ impl NormalBoard {
                 self.fifty_move_rule = 0;
             }
         }
-        self.half_move_count += 1;
-        self.update_in_check();
+        self.ply += 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
+        self.update_in_check();
         undo_move_info
     }
 
@@ -239,7 +249,7 @@ impl NormalBoard {
                 self.board[cmove.to_sq().index()] = captured_piece;
             },
         }
-        self.half_move_count -= 1;
+        self.ply -= 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
     }
 
@@ -252,6 +262,7 @@ impl NormalBoard {
         let bishop;
         let knight;
         let pawn;
+        let impossible_pawn_rank;
         match attacking_side {
             Color::White => {
                 pawn_left = Direction::SouthWest;
@@ -262,6 +273,7 @@ impl NormalBoard {
                 bishop = Piece::WBishop;
                 knight = Piece::WKnight;
                 pawn = Piece::WPawn;
+                impossible_pawn_rank = Rank::Rank1;
             },
             Color::Black => {
                 pawn_left = Direction::NorthWest;
@@ -272,6 +284,7 @@ impl NormalBoard {
                 bishop = Piece::BBishop;
                 knight = Piece::BKnight;
                 pawn = Piece::BPawn;
+                impossible_pawn_rank = Rank::Rank8;
             }
         }
         // kings
@@ -285,11 +298,17 @@ impl NormalBoard {
         }
 
         // pawns
-        if square.get_file() != File::AFile {
-            if self.board[square.add(pawn_left).index()] == pawn { return true }
-        }
-        if square.get_file() != File::HFile {
-            if self.board[square.add(pawn_right).index()] == pawn { return true }
+        if square.get_rank() != impossible_pawn_rank {
+            if square.get_file() != File::AFile {
+                if self.board[square.add(pawn_left).index()] == pawn { return true }
+            }
+            if square.get_file() != File::HFile {
+                if square.add(pawn_right).index() > 63 {
+                    println!("{}", self.to_fen());
+                    println!("{}", square.to_string());
+                }
+                if self.board[square.add(pawn_right).index()] == pawn { return true }
+            }
         }
 
         // straights
@@ -346,6 +365,14 @@ impl NormalBoard {
 
     pub fn side_to_move(&self) -> Color {
         self.has_turn
+    }
+
+    pub fn get_ply(&self) -> u16 {
+        self.ply
+    }
+
+    pub fn get_fifty_move_rule(&self) -> u8 {
+        self.fifty_move_rule
     }
 
     pub fn get_sq_of(&self, piece: Piece) -> Vec<Square> {
@@ -442,7 +469,7 @@ impl NormalBoard {
         fen += &self.fifty_move_rule.to_string();
         // move count
         fen += " ";
-        fen += &(self.half_move_count / 2 + 1).to_string();
+        fen += &(self.ply / 2 + 1).to_string();
         fen
     }
 
