@@ -4,19 +4,17 @@ use crate::gce::moves::move_generation::*;
 #[derive(Clone)]
 pub(crate) struct NormalBoard {
 
-    board: [Piece; 64],
+    board: [Piece; 64],            // [sq] -> piece
+    piece_sq: [[Square; 10]; 16],  // [piece][n] -> Square of n-th piece of type piece on board
+    piece_count: [u8; 16],         // [piece as usize] -> count of that piece
+    idx_of_sq: [u8; 64],           // [sq] -> index of board[sq] in piece_sq[piece][_]
+
     has_turn: Color,
     castling_rights: CastlingRights,
     en_passant: Square,
     fifty_move_rule: u8, // moves since pawn push or capture
     ply: u16,
     in_check: bool, // is side that has to move now in check
-
-    white_king: Square,
-    black_king: Square,
-    white_pieces: [Square; 16],
-    black_pieces: [Square; 16]
-
 }
 
 impl NormalBoard {
@@ -43,6 +41,17 @@ impl NormalBoard {
                 }
             }
         }
+        let mut piece_sq: [[Square; 10]; 16] = [[Square::NONE; 10]; 16];
+        let mut piece_count: [u8; 16] = [0; 16];
+        let mut idx_of_sq: [u8; 64] = [64; 64];
+        for i in 0..64 {
+            let piece = board[i];
+            if piece != Piece::NoPiece {
+                piece_sq[piece.index()][piece_count[piece.index()] as usize] = Square::from_u8(i as u8);
+                idx_of_sq[i] = piece_count[piece.index()];
+                piece_count[piece.index()] += 1;
+            }
+        }
 
         let has_turn = match *split_fen.get(1).unwrap() {
             "w" => Color::White,
@@ -63,9 +72,10 @@ impl NormalBoard {
 
         for piece in board {
             if piece.color() == Color::White {
-                
+
             }
         }
+
 
         let mut board = NormalBoard {
             board,
@@ -75,6 +85,9 @@ impl NormalBoard {
             fifty_move_rule,
             ply: half_move_count,
             in_check,
+            piece_sq,
+            piece_count,
+            idx_of_sq
         };
         board.update_in_check();
         board
@@ -83,13 +96,20 @@ impl NormalBoard {
     }
 
     pub fn do_move(&mut self, cmove: Move) -> UndoMoveInfo { // must be a pseudo legal move
-        let captured_piece = self.board[cmove.to_sq().index()];
+        let from_sq = cmove.from_sq();
+        let to_sq = cmove.to_sq();
+        let moved_piece = self.board[from_sq.index()];
+        let captured_piece = self.board[to_sq.index()];
+        let move_type = cmove.movetype();
         let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check);
-        match cmove.movetype() {
+
+        match move_type {
             MoveType::Normal => {
-                self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
-                self.board[cmove.from_sq().index()] = Piece::NoPiece;
-                if self.castling_rights.any_castling() && (self.board[cmove.to_sq().index()].piecetype() == PieceType::King || self.board[cmove.to_sq().index()].piecetype() == PieceType::Rook || captured_piece.piecetype() == PieceType::Rook ) { // might have to remove castling rights
+                if captured_piece != Piece::NoPiece {
+                    self.remove_piece(captured_piece, to_sq);
+                }
+                self.move_piece(moved_piece, from_sq, to_sq);
+                if self.castling_rights.any_castling() && (moved_piece.piecetype() == PieceType::King || self.board[to_sq.index()].piecetype() == PieceType::Rook || captured_piece.piecetype() == PieceType::Rook ) { // might have to remove castling rights
                     // king moved
                     if self.board[cmove.to_sq().index()].piecetype() == PieceType::King {
                         if self.has_turn == Color::White {
@@ -100,61 +120,55 @@ impl NormalBoard {
                     }
                     
                     // rook moved or captured
-                    if cmove.to_sq() == Square::H1 || cmove.from_sq() == Square::H1  { 
+                    if to_sq == Square::H1 || from_sq == Square::H1  { 
                         self.castling_rights = self.castling_rights.remove_white_kingside_castling();
                     }
-                    if cmove.to_sq() == Square::A1 || cmove.from_sq() == Square::A1  { 
+                    if to_sq== Square::A1 || from_sq == Square::A1  { 
                         self.castling_rights = self.castling_rights.remove_white_queenside_castling();
                     }
-                    if cmove.to_sq() == Square::H8 || cmove.from_sq() == Square::H8  { 
+                    if to_sq == Square::H8 || from_sq == Square::H8  { 
                         self.castling_rights = self.castling_rights.remove_black_kingside_castling();
                     }
-                    if cmove.to_sq() == Square::A8 || cmove.from_sq() == Square::A8  { 
+                    if to_sq == Square::A8 || from_sq == Square::A8  { 
                         self.castling_rights = self.castling_rights.remove_black_queenside_castling();
                     }
                 }
                 if self.has_turn == Color::White { // en passant check
-                    if cmove.from_sq().get_rank() == Rank::Rank2 && cmove.to_sq().get_rank() == Rank::Rank4 && self.board[cmove.to_sq().index()].piecetype() == PieceType::Pawn { // pawn moved two squares
-                        self.en_passant = cmove.from_sq().add(Direction::North);
+                    if from_sq.get_rank() == Rank::Rank2 && to_sq.get_rank() == Rank::Rank4 && self.board[to_sq.index()].piecetype() == PieceType::Pawn { // pawn moved two squares
+                        self.en_passant = from_sq.add(Direction::North);
                     } else {
                         self.en_passant = Square::NONE;
                     }
                 } else {
-                    if cmove.from_sq().get_rank() == Rank::Rank7 && cmove.to_sq().get_rank() == Rank::Rank5 && self.board[cmove.to_sq().index()].piecetype() == PieceType::Pawn { // pawn moved two squares
+                    if from_sq.get_rank() == Rank::Rank7 && to_sq.get_rank() == Rank::Rank5 && self.board[to_sq.index()].piecetype() == PieceType::Pawn { // pawn moved two squares
                         self.en_passant = cmove.from_sq().add(Direction::South);
                     } else {
                         self.en_passant = Square::NONE;
                     }
                 }
-                if captured_piece == Piece::NoPiece && self.board[cmove.to_sq().index()].piecetype() != PieceType::Pawn {
+                if captured_piece == Piece::NoPiece && self.board[to_sq.index()].piecetype() != PieceType::Pawn {
                     self.fifty_move_rule += 1;
                 } else {
                     self.fifty_move_rule = 0;
                 }
             },
             MoveType::Castling => {
-                self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
-                self.board[cmove.from_sq().index()] = Piece::NoPiece;
-                
+                self.move_piece(moved_piece, from_sq, to_sq);
                 match cmove {
                     Move::WHITE_KINGSIDE_CASTLE  => {
-                        self.board[Square::F1.index()] = self.board[Square::H1.index()];
-                        self.board[Square::H1.index()] = Piece::NoPiece;
+                        self.move_piece(Piece::WRook, Square::H1, Square::F1);
                         self.castling_rights = self.castling_rights.remove_white_castling();
                     }
                     Move::WHITE_QUEENSIDE_CASTLE => {
-                        self.board[Square::D1.index()] = self.board[Square::A1.index()];
-                        self.board[Square::A1.index()] = Piece::NoPiece;
+                        self.move_piece(Piece::WRook, Square::A1, Square::D1);
                         self.castling_rights = self.castling_rights.remove_white_castling();
                     }
                     Move::BLACK_KINGSIDE_CASTLE  => {
-                        self.board[Square::F8.index()] = self.board[Square::H8.index()];
-                        self.board[Square::H8.index()] = Piece::NoPiece;
+                        self.move_piece(Piece::BRook, Square::H8, Square::F8);
                         self.castling_rights = self.castling_rights.remove_black_castling();
                     }
                     Move::BLACK_QUEENSIDE_CASTLE => {
-                        self.board[Square::D8.index()] = self.board[Square::A8.index()];
-                        self.board[Square::A8.index()] = Piece::NoPiece;
+                        self.move_piece(Piece::BRook, Square::A8, Square::D8);
                         self.castling_rights = self.castling_rights.remove_black_castling();
                     }
                     _ => panic!("Somehow in Castling Move type, without move being on of the four castles")
@@ -163,33 +177,36 @@ impl NormalBoard {
                 self.fifty_move_rule += 1;
             },
             MoveType::Promotion => {
+                if captured_piece != Piece::NoPiece {
+                    self.remove_piece(captured_piece, to_sq);
+                }
+                self.remove_piece(moved_piece, from_sq);
                 let promotion_piece = Piece::from_type_and_color(cmove.get_promotion_piece(), self.has_turn);
-                self.board[cmove.to_sq().index()] = promotion_piece;
-                self.board[cmove.from_sq().index()] = Piece::NoPiece;
-                self.en_passant = Square::NONE;
+                self.add_piece(promotion_piece, to_sq);
+                
                 // castle rights
                 if captured_piece.piecetype() == PieceType::Rook {
-                    if cmove.to_sq() == Square::H1  { 
+                    if to_sq == Square::H1  { 
                         self.castling_rights = self.castling_rights.remove_white_kingside_castling();
                     }
-                    if cmove.to_sq() == Square::A1  { 
+                    if to_sq == Square::A1  { 
                         self.castling_rights = self.castling_rights.remove_white_queenside_castling();
                     }
-                    if cmove.to_sq() == Square::H8 { 
+                    if to_sq == Square::H8 { 
                         self.castling_rights = self.castling_rights.remove_black_kingside_castling();
                     }
-                    if cmove.to_sq() == Square::A8  { 
+                    if to_sq == Square::A8  { 
                         self.castling_rights = self.castling_rights.remove_black_queenside_castling();
                     }
                 }
+                self.en_passant = Square::NONE;
                 self.fifty_move_rule = 0;
             },
             MoveType::EnPassant => {
-                self.board[cmove.to_sq().index()] = self.board[cmove.from_sq().index()];
-                self.board[cmove.from_sq().index()] = Piece::NoPiece;
-
-                let capured_pawn = self.en_passant.add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
-                self.board[capured_pawn.index()] = Piece::NoPiece;
+                let sq_of_capured_pawn = self.en_passant.add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
+                let captured_pawn = self.board[sq_of_capured_pawn.index()];
+                self.remove_piece(captured_pawn, sq_of_capured_pawn);
+                self.move_piece(moved_piece, from_sq, to_sq);
                 self.en_passant = Square::NONE;
                 self.fifty_move_rule = 0;
             }
@@ -203,6 +220,9 @@ impl NormalBoard {
     pub fn undo_move(&mut self, undo_move_info: UndoMoveInfo) {
         let captured_piece = undo_move_info.get_captured_piece();
         let cmove = undo_move_info.get_cmove();
+        let from_sq = cmove.from_sq();
+        let to_sq = cmove.to_sq();
+        let moved_piece = self.board[to_sq.index()];
 
         self.en_passant = undo_move_info.get_enpassant_before();
         self.castling_rights = undo_move_info.get_castling_rights();
@@ -211,42 +231,43 @@ impl NormalBoard {
 
         match cmove.movetype() {
             MoveType::Normal => {
-                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
-                self.board[cmove.to_sq().index()] = captured_piece;
+                self.move_piece(moved_piece, to_sq, from_sq);
+                if captured_piece != Piece::NoPiece {
+                    self.add_piece(captured_piece, to_sq);
+                }
             },
             MoveType::Castling => {
-                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
-                self.board[cmove.to_sq().index()] = captured_piece;
-                if self.has_turn == Color::Black { // white moved
-                    if cmove.to_sq() == Square::G1 { // was kingside castle
-                        self.board[Square::H1.index()] = Piece::WRook;
-                        self.board[Square::F1.index()] = Piece::NoPiece;
-                    } else { // was queenside castle
-                        self.board[Square::A1.index()] = Piece::WRook;
-                        self.board[Square::D1.index()] = Piece::NoPiece;
+                self.move_piece(moved_piece, to_sq, from_sq);
+                match cmove {
+                    Move::WHITE_KINGSIDE_CASTLE  => {
+                        self.move_piece(Piece::WRook, Square::F1, Square::H1);
                     }
-                } else { // black moved
-                    if cmove.to_sq() == Square::G8 { // was kingside castle
-                        self.board[Square::H8.index()] = Piece::BRook;
-                        self.board[Square::F8.index()] = Piece::NoPiece;
-                    } else { // was queenside castle
-                        self.board[Square::A8.index()] = Piece::BRook;
-                        self.board[Square::D8.index()] = Piece::NoPiece;
+                    Move::WHITE_QUEENSIDE_CASTLE => {
+                        self.move_piece(Piece::WRook, Square::D1, Square::A1);
                     }
+                    Move::BLACK_KINGSIDE_CASTLE  => {
+                        self.move_piece(Piece::BRook, Square::F8, Square::H8);
+                    }
+                    Move::BLACK_QUEENSIDE_CASTLE => {
+                        self.move_piece(Piece::BRook, Square::D8, Square::A8);
+                    }
+                    _ => panic!("Somehow in Castling Move type, without move being on of the four castles")
                 }
             },
             MoveType::EnPassant => {
-                self.board[cmove.from_sq().index()] = self.board[cmove.to_sq().index()];
-                self.board[cmove.to_sq().index()] = captured_piece;
+                self.move_piece(moved_piece, to_sq, from_sq);
                 if self.has_turn == Color::Black { // white moved
-                    self.board[self.en_passant.add(Direction::South).index()] = Piece::BPawn;
+                    self.add_piece(Piece::BPawn, self.en_passant.add(Direction::South));
                 } else { // black moved
-                    self.board[self.en_passant.add(Direction::North).index()] = Piece::WPawn;
+                    self.add_piece(Piece::WPawn, self.en_passant.add(Direction::North));
                 }
             },
             MoveType::Promotion => {
-                self.board[cmove.from_sq().index()] = if self.has_turn == Color::Black {Piece::WPawn} else {Piece::BPawn};
-                self.board[cmove.to_sq().index()] = captured_piece;
+                self.remove_piece(moved_piece, to_sq);
+                self.add_piece(if self.has_turn == Color::Black {Piece::WPawn} else {Piece::BPawn}, from_sq);
+                if captured_piece != Piece::NoPiece {
+                    self.add_piece(captured_piece, to_sq);
+                }
             },
         }
         self.ply -= 1;
@@ -351,14 +372,51 @@ impl NormalBoard {
 
     fn update_in_check(&mut self) { // checks whether color with has_turn is in check
         self.in_check = if self.has_turn == Color::White {
-            let king_sq = self.get_sq_of(Piece::WKing)[0];
+            let king_sq = self.piece_sq[Piece::WKing as usize][0];
             self.is_attacked(king_sq, Color::Black)
         } else {
-            let king_sq = self.get_sq_of(Piece::BKing)[0];
+            let king_sq = self.piece_sq[Piece::BKing as usize][0];
             self.is_attacked(king_sq, Color::White)
         }
     }
 
+    fn add_piece(&mut self, piece: Piece, sq: Square) {
+        self.board[sq.index()] = piece;
+        self.piece_sq[piece.index()][self.piece_count[piece.index()] as usize] = sq;
+        self.idx_of_sq[sq.index()] = self.piece_count[piece.index()];
+        self.piece_count[piece.index()] += 1;
+    }
+
+    fn remove_piece(&mut self, piece: Piece, sq: Square) {
+        self.board[sq.index()] = Piece::NoPiece;
+        self.piece_count[piece.index()] -= 1;
+        let sq_of_piecetype_last_piece = self.piece_sq[piece.index()][self.piece_count[piece.index()] as usize];
+        let index_in_piecetable_of_piecetype_last_piece = self.idx_of_sq[sq.index()];
+        self.piece_sq[piece.index()][index_in_piecetable_of_piecetype_last_piece as usize] = sq_of_piecetype_last_piece;
+        self.idx_of_sq[sq_of_piecetype_last_piece.index()] = index_in_piecetable_of_piecetype_last_piece;
+    }
+
+    fn move_piece(&mut self, piece: Piece, from_sq: Square, to_sq: Square) {
+        self.board[to_sq.index()] = piece;
+        self.board[from_sq.index()] = Piece::NoPiece;
+        let index_in_piecetable = self.idx_of_sq[from_sq.index()];
+        self.piece_sq[piece.index()][index_in_piecetable as usize] = to_sq;
+        self.idx_of_sq[to_sq.index()] = index_in_piecetable;
+    }
+
+    pub fn get_sq_of(&self, piece: Piece) -> Vec<Square> {
+        let count = self.piece_count[piece as usize] as usize;
+        let mut pieces = Vec::with_capacity(count);
+        for i in 0..count {
+            pieces.push(self.piece_sq[piece.index()][i]);
+        }
+        pieces
+    }
+
+    pub fn get_piece_count(&self, piece: Piece) -> u8 {
+        self.piece_count[piece.index()]
+    }
+    
     pub fn in_check(&self) -> bool {
         self.in_check
     }
@@ -373,23 +431,6 @@ impl NormalBoard {
 
     pub fn get_fifty_move_rule(&self) -> u8 {
         self.fifty_move_rule
-    }
-
-    pub fn get_sq_of(&self, piece: Piece) -> Vec<Square> {
-        let mut pieces: Vec<Square>;
-        if piece.piecetype() == PieceType::Pawn {
-            pieces = Vec::with_capacity(8)
-        } else {
-            pieces = Vec::with_capacity(2);
-        }
-        let mut index: u8 = 0;
-        for piece_on_board in self.board {
-            if piece_on_board == piece {
-                pieces.push(Square::from_u8(index));
-            }
-            index += 1;
-        }
-        pieces
     }
 
     pub fn get_ep_sq(&self) -> Square {

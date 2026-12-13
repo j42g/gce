@@ -179,12 +179,11 @@ pub(crate) fn generate_knight_moves(board: &NormalBoard, side_to_move: Color, mo
 }
 
 pub(crate) fn generate_rook_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
-    const DIRECTIONS_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
     let rook_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WRook} else {Piece::BRook});
     let mut curr_pos_i8;
     let mut dest_sq;
     for rook_orig in rook_pos {
-        for direction in DIRECTIONS_I8 {
+        for direction in Direction::DIRECTIONS_ROOK_I8 {
             curr_pos_i8 = rook_orig.to_i8();
             loop {
                 if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
@@ -211,12 +210,11 @@ pub(crate) fn generate_rook_moves(board: &NormalBoard, side_to_move: Color, move
 }
 
 pub(crate) fn generate_bishop_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
-    const DIRECTIONS_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
     let bishop_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WBishop} else {Piece::BBishop});
     let mut curr_pos_i8;
     let mut dest_sq;
     for bishop_orig in bishop_pos {
-        for direction in DIRECTIONS_I8 {
+        for direction in Direction::DIRECTIONS_BISHOP_I8 {
             curr_pos_i8 = bishop_orig.to_i8();
             loop {
                 if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
@@ -243,12 +241,11 @@ pub(crate) fn generate_bishop_moves(board: &NormalBoard, side_to_move: Color, mo
 }
 
 pub(crate) fn generate_queen_moves(board: &NormalBoard, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
-    const DIRECTIONS_I8: [i8; 8] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8, Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
     let queen_pos = board.get_sq_of(if side_to_move == Color::White {Piece::WQueen} else {Piece::BQueen});
     let mut curr_pos_i8;
     let mut dest_sq;
     for queen_orig in queen_pos {
-        for direction in DIRECTIONS_I8 {
+        for direction in Direction::DIRECTIONS_QUEEN_I8 {
             curr_pos_i8 = queen_orig.to_i8();
             loop {
                 if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
@@ -352,10 +349,10 @@ pub fn play_all_possible_to_depth(curr_depth: usize, max_depth: usize, counter: 
             *rec_counter = 0;
         }
         // if *counter > 8287000 {println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
-        // println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
+        //println!("Before do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
         //let before = board.to_fen();
         let undo_info = board.do_move(move_list[i]);
-        // println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
+        //println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());
         // if *counter > 8287000 {println!("After do move: {}, we have: {}", move_list[i].to_string(), board.to_fen());}
         if curr_depth < max_depth - 1 {
             //let before = board.to_fen();
@@ -626,9 +623,11 @@ use super::*;
     #[test]
     fn test_undo() {
         let mut a = NormalBoard::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
-        let mut undo_move_info = a.do_move(Move::from_string("a1a2".to_string()));
+        let move_1 = Move::from_string(&mut a, "a1a2".to_string());
+        let mut undo_move_info = a.do_move(move_1);
         a.undo_move(undo_move_info);
-        a.do_move(Move::from_string("e1d1".to_string()));
+        let move_2 = Move::from_string(&mut a, "e1d1".to_string());
+        a.do_move(move_2);
         a.undo_move(undo_move_info);
         assert!(a.get_castling_rights() == CastlingRights::AnyCastling);
         /*println!("{}", index);
@@ -656,7 +655,7 @@ use super::*;
     }
 
     #[test]
-    fn test_complicated_depth_4() {
+    fn test_complicated_depth_4() { // r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1
         let mut a = NormalBoard::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1");
         // a.do_move(Move::from_string("a1b1".to_string()));
         //a.do_move(Move::from_string("h3g2".to_string()));
@@ -696,12 +695,28 @@ use super::*;
         let mut rec_counter = 0;
         let mut data = Vec::new();
         play_all_possible_to_depth(0, 4, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data);
-        /*println!("Total moves: {}", counter);
+        println!("Total moves: {}", counter);
         data.sort();
         for i in data {
             println!("{}, {}", i.0, i.1);
-        }*/
+        }
         assert!(counter == 16172);
+    }
+
+    #[test]
+    pub fn test_undo_2() {
+        let mut board = NormalBoard::from_fen("r3k2r/p1ppqpb1/1n2pnp1/1b1PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R w KQkq - 1 2");
+        let move_1 = Move::from_string(&mut board,  "g2g3".to_string());
+        println!("{}", board.to_fen());
+        let undo_move_info = board.do_move(move_1);
+        println!("Moved {}", move_1.to_string());
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        generate_legal_moves(&mut board, &mut move_list, &mut index);
+        println!("{}", index);
+        println!("{}", board.to_fen());
+        board.undo_move(undo_move_info);
+        println!("{}", board.to_fen());
     }
 
 }

@@ -2,9 +2,16 @@ extern crate core;
 
 
 use std::io;
+use std::io::BufWriter;
+use std::io::Error;
 use std::io::Write;
 use std::io::stdout;
+use std::sync::Arc;
+use std::sync::atomic::AtomicBool;
+use std::sync::atomic::Ordering;
 use std::thread;
+use std::time::Duration;
+use rand::RngExt;
 
 use crate::gce::board::types::*;
 use crate::gce::board::normal_board::*;
@@ -32,26 +39,76 @@ mod gce {
 }
 
 fn main() { // rnbqkbnr/pppppppp/8/4b3/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1
-    // console_game();
-    /*let mut board = NormalBoard::from_fen("rn1q2k1/ppnb2p1/7p/4rp1P/1P2N3/5P2/P2P2P1/R3KB1R w KQ - 0 19");
-    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
-    let mut index: usize = 0;
-    let mut res = search(&mut board, &mut move_list, &mut index, 4);*/
-    /*res.sort_by(|T, S| T.get_eval().cmp(&S.get_eval()));
-    for move_eval in res {
-        println!("Move: {}, Eval: {}", move_eval.get_cmove().to_string(), move_eval.get_eval());
-    }
-    for i in 0..index {
-        println!("{}", Move::to_string(move_list[i]));
-    }
-    println!("{}", board.to_fen());*/
-    /*let mut board = NormalBoard::from_fen("6k1/5ppp/8/8/8/1rrrr3/8/R5K1 w - - 0 1");
-    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
-    let mut index: usize = 0;
-    let res = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index);
-    println!("{}", res.to_string());*/
+    //flip();
+    //make_ai_data();
+    //eval();
     uci();
-    //play_against_itself();
+}
+
+fn eval() {
+    let mut board = NormalBoard::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
+    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+    let mut index: usize = 0;
+
+    let stop = AtomicBool::new(false);
+    let stop_arc = Arc::new(stop);
+
+    let result = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index, 0, 10, 10000000, stop_arc);
+}
+
+fn make_ai_data() -> Result<bool, Error> {
+    let games = 10;
+    let premoves = 10;
+
+    let path = std::env::args().nth(1).unwrap_or("simple_eval_data".to_string());
+    let mut simple_eval_data = BufWriter::new(std::fs::File::create(path)?);
+    
+    let mut board;
+    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+    let mut index = 0;
+    let stop = AtomicBool::new(false);
+    let stop_arc = Arc::new(stop);
+    
+    // let mut rng = rand::rng();
+
+    for i in 0..games {
+        board = NormalBoard::new();
+        // play random moves
+        for j in 0..premoves {
+            generate_legal_moves(&mut board, &mut move_list, &mut index);
+            if index == 0 { // game already over
+                break;
+            }
+            let move_index = rand::random_range(0..index);
+            board.do_move(move_list[move_index]);
+            index = 0;
+        }
+        // play engine moves
+        for j in 0.. {
+            let fen = board.to_fen();
+            let eval = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index, 0, 4, 10000000, stop_arc.clone());
+            
+            match eval.get_first_move() {
+                Some(cmove) => {
+                    index = 0;
+                    if j % 5 == 0 && j != 0 { // save position with eval
+                        writeln!(simple_eval_data, "{},{}", fen, eval.get_eval())?;
+                    }
+                    if j > 256 {
+                        break;
+                    }
+                    board.do_move(*cmove);
+                }
+                None => break
+            }
+        }
+        simple_eval_data.flush().unwrap();
+
+        
+
+    }
+
+    Ok(false)
 }
 
 
@@ -79,7 +136,7 @@ pub fn console_game() {
 }
 
 pub fn play_against_itself() {
-    let mut board: NormalBoard = NormalBoard::new();
+    /*let mut board: NormalBoard = NormalBoard::new();
     let time = 10000;
     let mut index = 0;
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
@@ -92,7 +149,7 @@ pub fn play_against_itself() {
             board = NormalBoard::new();
             index = 0;
         }
-    }
+    }*/
     
 }
 
@@ -162,12 +219,21 @@ pub fn uci() {
                 let mut index = 0;
                 let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
                 let mut nboard = board.clone();
+
+                let stop = AtomicBool::new(false);
+                let stop_arc = Arc::new(stop);
+                let stop_arc_search = Arc::clone(&stop_arc);
+
                 let time = if board.side_to_move() == Color::White {white_ms} else {black_ms};
                 let handle = thread::spawn(move || {
-                    let result = negamax_search_iterative_deepening(&mut nboard, &mut move_list, &mut index, time);
+                    let result = negamax_search_iterative_deepening(&mut nboard, &mut move_list, &mut index, 0, 20, time, stop_arc_search);
                     println!("bestmove {}", result.get_first_move().unwrap().to_string());
                     stdout().flush()
                 });
+
+                let time_for_move = ((time as f64) / 30f64 + 100f64) as u64;
+                thread::sleep(Duration::from_millis(time_for_move));
+                stop_arc.store(true, Ordering::Relaxed);
 
             }
             "quit" => {

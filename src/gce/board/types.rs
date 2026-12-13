@@ -2,7 +2,7 @@ use crate::gce::{board::normal_board::NormalBoard, moves::move_generation::{MOVE
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Piece {
     NoPiece = 0,
     WPawn = 1, BPawn = 9,
@@ -14,6 +14,11 @@ pub enum Piece {
 }
 
 impl Piece {
+    pub const NOT_ALL_PIECES: [Piece; 8] = [Piece::WKnight, Piece::WBishop, Piece::WRook, Piece::WQueen, 
+                                            Piece::BKnight, Piece::BBishop, Piece::BRook, Piece::BQueen];
+    pub const PIECES: [Piece; 12] = [Piece::WPawn, Piece::WKing, Piece::WBishop, Piece::WRook, Piece::WQueen, Piece::WKing, 
+                                     Piece::BPawn, Piece::BKing, Piece::BBishop, Piece::BRook, Piece::BQueen, Piece::BKing];
+
     pub fn from_type_and_color(piecetype: PieceType, color: Color) -> Piece {
         Piece::from_u8(((color as u8) << 3) | (piecetype as u8))
     }
@@ -43,6 +48,10 @@ impl Piece {
             &_ => panic!("Unknown piece: {}", c)
 
         }
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
     }
 
     pub fn from_u8(piece: u8) -> Piece {
@@ -84,7 +93,7 @@ impl Piece {
 }
 
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum PieceType {
     NoPieceType = 0,
     Pawn = 1,
@@ -136,7 +145,7 @@ impl PieceType {
 }
 
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Color {
     White = 0,
     Black = 1
@@ -153,7 +162,7 @@ impl Color {
 }
 
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum File {
     AFile,
     BFile,
@@ -213,7 +222,7 @@ impl File {
 }
 
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Rank {
     Rank1,
     Rank2,
@@ -268,7 +277,7 @@ impl Rank {
     }
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Square(u8);
 
 // Encoded as numbers starting from A1 to H8. Note that NONE is needed for En Passant, but this should never index into the board of course.
@@ -397,7 +406,7 @@ impl Square {
 // A move is encoded as
 // 0b00000000 00000000
 // [2 bits of movetype][2 bits for promotion piece][6bits of from_sq][6 bits of to_sq]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Move(u16);
 pub const MOVE_NONE: Move = Move(0);
 
@@ -423,7 +432,7 @@ impl Move {
     pub fn to_string(self) -> String {
         let mut move_string = self.from_sq().to_string();
         move_string += &self.to_sq().to_string();
-        if (self.0 >> 12) & 0b11 != 0 {
+        if self.0 & 0b11 << 14 ==  MoveType::Promotion as u16 {
             let piecetype = PieceType::from_u8((((self.0 >> 12) & 3) + 2) as u8).to_string();
             move_string += &piecetype;
              
@@ -466,7 +475,7 @@ impl Move {
 }
 
 #[repr(u16)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum MoveType {
     Normal    = 0 << 14,
     Promotion = 1 << 14,
@@ -492,7 +501,7 @@ impl MoveType {
 }
 
 #[repr(i8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum Direction {
     North = 8,
     East = 1,
@@ -513,11 +522,16 @@ pub enum Direction {
     WestSouthWest = -10,
     WestNorthWest = 6,
     NorthNorthWest = 15,
+}
 
+impl Direction {
+    pub const DIRECTIONS_QUEEN_I8: [i8; 8] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8, Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
+    pub const DIRECTIONS_BISHOP_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
+    pub const DIRECTIONS_ROOK_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
 }
 
 #[repr(u8)]
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub enum CastlingRights {
     NoCastling = 0,
     WhiteOO    = 0b0001,
@@ -649,7 +663,7 @@ impl CastlingRights {
     
 }
 
-#[derive(Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool);
 
 impl UndoMoveInfo {
@@ -699,6 +713,7 @@ impl MoveEval {
     }
 }
 
+#[derive(Debug, Clone, PartialEq)]
 pub struct VariationEval(Vec<Move>, i32);
 
 pub const VARIATION_EVAL_NONE: VariationEval = VariationEval(Vec::new(), 0);
