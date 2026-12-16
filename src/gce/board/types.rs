@@ -1,3 +1,5 @@
+use std::sync::{Arc, atomic::AtomicBool};
+
 use crate::gce::{board::normal_board::NormalBoard, moves::move_generation::{MOVE_ARRAY_SIZE, generate_legal_moves}};
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
@@ -664,18 +666,18 @@ impl CastlingRights {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool);
+pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool);
 
 impl UndoMoveInfo {
-    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool) -> UndoMoveInfo {
-        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check)
+    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool, hashed_ep: bool) -> UndoMoveInfo {
+        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check, hashed_ep)
     }
 
     pub fn get_castling_rights(self) -> CastlingRights {
         self.0
     }
 
-    pub fn get_enpassant_before(self) -> Square {
+    pub fn get_ep_eq(self) -> Square {
         self.1
     }
 
@@ -693,6 +695,10 @@ impl UndoMoveInfo {
 
     pub fn in_check(self) -> bool {
         self.5
+    }
+
+    pub fn get_hashed_ep(self) -> bool {
+        self.6
     }
 }
 
@@ -757,3 +763,124 @@ impl VariationEval {
         s
     }
 }
+
+const ZOBRIST_SIZE: usize = 960;
+
+pub mod zobrist {
+    use std::future::pending;
+
+use crate::gce::board::types::*;
+
+
+    static ZOBRIST: [u64; ZOBRIST_SIZE] = init_zobrist(); // 960 = 64*15
+    /* The size is 960 = 64 * 15. So that piece index * 64 + square index will always yield valid index.
+       This also leaves the first 64 places ununsed. Those can hence be used for the remaining date.
+       That being side to move (0), 16 casling rights (1-16), file of en passant square (17-25)   */
+
+    const fn prg(state: &mut u64) -> u64 { // first call should use 0xd9c4c8c90a947393
+        *state = state.wrapping_add(0x9e3779b97f4a7c15);
+        let mut z = *state;
+        z = (z ^ (z >> 30)).wrapping_mul(0xbf58476d1ce4e5b9);
+        z = (z ^ (z >> 27)).wrapping_mul(0x94d049bb133111eb);
+        z ^ (z >> 31)
+    }
+
+    const fn init_zobrist() -> [u64; ZOBRIST_SIZE] {
+        let mut a = [0; ZOBRIST_SIZE];
+        let mut state = 0xd9c4c8c90a947393;
+        let mut i = 0;
+        loop {
+            if i == ZOBRIST_SIZE {
+                break;
+            }
+            a[i] = prg(&mut state);
+            i += 1;
+        }
+        a
+    }
+
+    fn key(sq: Square, piece: Piece) -> u64 {
+        debug_assert!(
+            (0 < piece.index() && piece.index() < 7)
+        || (8 < piece.index() && piece.index() < 15)
+        );
+        //println!("ZOBRIST KEY; {}, {}", sq.to_string(), piece.to_string());
+        ZOBRIST[(piece.index() << 6) | sq.index()]
+    }
+
+    pub fn add_piece(to_sq: Square, piece: Piece) -> u64 {
+        key(to_sq, piece)
+    }
+
+    pub fn remove_piece(from_sq: Square, piece: Piece) -> u64 {
+        key(from_sq, piece)
+    }
+
+    pub fn move_piece(from_sq: Square, to_sq: Square, piece: Piece) -> u64 {
+        key(from_sq, piece) ^ key(to_sq, piece)
+    }
+
+    pub fn side_to_move() -> u64 {
+        //println!("side_to_move");
+        ZOBRIST[0]
+    }
+
+    pub fn white_kingside_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::WhiteOO as usize]
+    }
+
+    pub fn white_queenside_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::WhiteOOO as usize]
+    }
+
+    pub fn white_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::WhiteCastling as usize]
+    }
+
+    pub fn black_kingside_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::BlackOO as usize]
+    }
+
+    pub fn black_queenside_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::BlackOOO as usize]
+    }
+
+    pub fn black_castling() -> u64 {
+        ZOBRIST[1 + CastlingRights::BlackCastling as usize]
+    }
+
+    pub fn castling(rights: CastlingRights) -> u64 {
+        //println!("castling, {:?}", rights);
+        ZOBRIST[1 + rights as usize]
+    }
+
+    pub fn en_passant(file: File) -> u64 {
+        //println!("en_passant");
+        ZOBRIST[17 + file as usize]
+    }
+}
+
+pub struct SearchContext<'a> {
+    board: &'a mut NormalBoard,
+    move_list: &'a mut [Move; MOVE_ARRAY_SIZE],
+    index: &'a mut usize,
+    max_depth: u8,
+    searched_nodes: u32,
+    stop_flag: Arc<AtomicBool>
+}
+
+impl<'a> SearchContext<'a> {
+    pub fn create(board: &'a mut NormalBoard, move_list: &'a mut [Move; MOVE_ARRAY_SIZE], index: &'a mut usize, max_depth: u8, searched_nodes: u32, stop_flag: Arc<AtomicBool>) -> SearchContext<'a> {
+        SearchContext{board, move_list, index, max_depth, searched_nodes, stop_flag}
+    }
+
+    pub fn visit_node(mut self) {
+        self.searched_nodes += 1;
+    }
+
+    pub fn get_searched_nodes(self) -> u32 {
+        self.searched_nodes
+    }
+}
+
+

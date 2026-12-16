@@ -1,3 +1,7 @@
+use std::cmp::min;
+
+use rand::seq::IndexedRandom;
+
 use crate::gce::board::types::*;
 use crate::gce::moves::move_generation::*;
 
@@ -15,6 +19,10 @@ pub(crate) struct NormalBoard {
     fifty_move_rule: u8, // moves since pawn push or capture
     ply: u16,
     in_check: bool, // is side that has to move now in check
+
+    hash: u64,
+    ep_hashed: bool,
+    position_history: Vec<u64>
 }
 
 impl NormalBoard {
@@ -29,12 +37,16 @@ impl NormalBoard {
         let board_fen: Vec<&str> = split_fen.get(0).unwrap().split("/").collect();
         let mut sub_fen;
         let mut file: usize;
+        let mut hash = 0;
         for (rank, i) in board_fen.iter().enumerate() {
             sub_fen = i.chars();
             file = 0;
             for sub_str in sub_fen {
                 if "rnbqkpRNBQKP".contains(sub_str){
-                    board[file + (7 - rank) * 8] = Piece::from_string(sub_str);
+                    let sq = Square::from_u8((file + (7 - rank) * 8) as u8);
+                    let piece = Piece::from_string(sub_str);
+                    board[sq.index()] = piece;
+                    hash ^= zobrist::add_piece(sq, piece);
                     file += 1;
                 } else if "12345678".contains(sub_str) {
                     file += sub_str as usize - 48;
@@ -55,27 +67,55 @@ impl NormalBoard {
 
         let has_turn = match *split_fen.get(1).unwrap() {
             "w" => Color::White,
-            "b" => Color::Black,
+            "b" => {hash ^= zobrist::side_to_move(); Color::Black},
             _ => panic!("Fehler im FEN!")
         };
         
         let castling_rights = CastlingRights::from_fen_string(split_fen.get(2).unwrap().to_string());
+        hash ^= zobrist::castling(castling_rights);
 
+        let mut hashed_ep_last_move = false;
         let en_passant = if *split_fen.get(3).unwrap() == "-" {
             Square::NONE
         } else {
-            Square::from_string(split_fen.get(3).unwrap().to_string())
+            let en_passant_sq = Square::from_string(split_fen.get(3).unwrap().to_string());
+            let mut should_hash_en_passant = false;
+            if has_turn == Color::White {
+                if en_passant_sq.get_file() != File::AFile {
+                    if board[en_passant_sq.add(Direction::NorthWest).index()] == Piece::BPawn {
+                        should_hash_en_passant = true;
+                    } 
+                }
+                if !should_hash_en_passant && en_passant_sq.get_file() != File::HFile {
+                    if board[en_passant_sq.add(Direction::NorthEast).index()] == Piece::BPawn {
+                        should_hash_en_passant = true;
+                    } 
+                }
+            } else {
+                if en_passant_sq.get_file() != File::AFile {
+                    if board[en_passant_sq.add(Direction::SouthWest).index()] == Piece::WPawn {
+                        should_hash_en_passant = true;
+                    } 
+                }
+                if !should_hash_en_passant && en_passant_sq.get_file() != File::HFile {
+                    if board[en_passant_sq.add(Direction::SouthEast).index()] == Piece::WPawn {
+                        should_hash_en_passant = true;
+                    } 
+                }
+            }
+            if should_hash_en_passant {
+                hash ^= zobrist::en_passant(en_passant_sq.get_file());
+            }
+            hashed_ep_last_move = should_hash_en_passant;
+            en_passant_sq
         };
+
         let fifty_move_rule = split_fen.get(4).unwrap().parse::<u8>().unwrap();
         let half_move_count = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
         let in_check = false;
 
-        for piece in board {
-            if piece.color() == Color::White {
-
-            }
-        }
-
+        
+        let position_history = Vec::new();
 
         let mut board = NormalBoard {
             board,
@@ -87,7 +127,10 @@ impl NormalBoard {
             in_check,
             piece_sq,
             piece_count,
-            idx_of_sq
+            idx_of_sq,
+            hash,
+            ep_hashed: hashed_ep_last_move,
+            position_history
         };
         board.update_in_check();
         board
@@ -101,7 +144,14 @@ impl NormalBoard {
         let moved_piece = self.board[from_sq.index()];
         let captured_piece = self.board[to_sq.index()];
         let move_type = cmove.movetype();
-        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check);
+        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check, self.ep_hashed);
+        self.position_history.push(self.hash);
+
+        if self.ep_hashed {
+            self.hash ^= zobrist::en_passant(self.en_passant.get_file());
+            self.ep_hashed = false;
+        }
+        self.en_passant = Square::NONE;
 
         match move_type {
             MoveType::Normal => {
@@ -109,6 +159,7 @@ impl NormalBoard {
                     self.remove_piece(captured_piece, to_sq);
                 }
                 self.move_piece(moved_piece, from_sq, to_sq);
+                // castling rights
                 if self.castling_rights.any_castling() && (moved_piece.piecetype() == PieceType::King || self.board[to_sq.index()].piecetype() == PieceType::Rook || captured_piece.piecetype() == PieceType::Rook ) { // might have to remove castling rights
                     // king moved
                     if self.board[cmove.to_sq().index()].piecetype() == PieceType::King {
@@ -133,19 +184,42 @@ impl NormalBoard {
                         self.castling_rights = self.castling_rights.remove_black_queenside_castling();
                     }
                 }
-                if self.has_turn == Color::White { // en passant check
+                // en passant
+                let mut should_hash_en_passant = false;
+                if self.has_turn == Color::White {
                     if from_sq.get_rank() == Rank::Rank2 && to_sq.get_rank() == Rank::Rank4 && self.board[to_sq.index()].piecetype() == PieceType::Pawn { // pawn moved two squares
                         self.en_passant = from_sq.add(Direction::North);
-                    } else {
-                        self.en_passant = Square::NONE;
+                        if to_sq.get_file() != File::AFile {
+                            if self.at_sq(to_sq.add(Direction::West)) == Piece::BPawn {
+                                should_hash_en_passant = true;
+                            } 
+                        }
+                        if !should_hash_en_passant && to_sq.get_file() != File::HFile {
+                            if self.at_sq(to_sq.add(Direction::East)) == Piece::BPawn {
+                                should_hash_en_passant = true;
+                            } 
+                        }
                     }
                 } else {
                     if from_sq.get_rank() == Rank::Rank7 && to_sq.get_rank() == Rank::Rank5 && self.board[to_sq.index()].piecetype() == PieceType::Pawn { // pawn moved two squares
                         self.en_passant = cmove.from_sq().add(Direction::South);
-                    } else {
-                        self.en_passant = Square::NONE;
+                        if to_sq.get_file() != File::AFile {
+                            if self.at_sq(to_sq.add(Direction::West)) == Piece::WPawn {
+                                should_hash_en_passant = true;
+                            } 
+                        }
+                        if !should_hash_en_passant && to_sq.get_file() != File::HFile {
+                            if self.at_sq(to_sq.add(Direction::East)) == Piece::WPawn {
+                                should_hash_en_passant = true;
+                            } 
+                        }
                     }
                 }
+                if should_hash_en_passant {
+                    self.hash ^= zobrist::en_passant(self.en_passant.get_file());
+                    self.ep_hashed = true;
+                }
+                // fifty move rile
                 if captured_piece == Piece::NoPiece && self.board[to_sq.index()].piecetype() != PieceType::Pawn {
                     self.fifty_move_rule += 1;
                 } else {
@@ -173,7 +247,6 @@ impl NormalBoard {
                     }
                     _ => panic!("Somehow in Castling Move type, without move being on of the four castles")
                 }
-                self.en_passant = Square::NONE;
                 self.fifty_move_rule += 1;
             },
             MoveType::Promotion => {
@@ -199,18 +272,26 @@ impl NormalBoard {
                         self.castling_rights = self.castling_rights.remove_black_queenside_castling();
                     }
                 }
-                self.en_passant = Square::NONE;
                 self.fifty_move_rule = 0;
             },
             MoveType::EnPassant => {
-                let sq_of_capured_pawn = self.en_passant.add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
+                let sq_of_capured_pawn = undo_move_info.get_ep_eq().add(if self.has_turn == Color::White {Direction::South} else {Direction::North});
                 let captured_pawn = self.board[sq_of_capured_pawn.index()];
                 self.remove_piece(captured_pawn, sq_of_capured_pawn);
                 self.move_piece(moved_piece, from_sq, to_sq);
-                self.en_passant = Square::NONE;
                 self.fifty_move_rule = 0;
             }
         }
+        // update some hash stuff
+        self.hash ^= zobrist::side_to_move();
+
+        let rights_changed = CastlingRights::from_u8(undo_move_info.get_castling_rights() as u8 ^ self.castling_rights as u8);
+        if rights_changed != CastlingRights::NoCastling { // something changed
+            self.hash ^= zobrist::castling(undo_move_info.get_castling_rights());
+            self.hash ^= zobrist::castling(rights_changed);
+        }
+        
+
         self.ply += 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
         self.update_in_check();
@@ -224,10 +305,12 @@ impl NormalBoard {
         let to_sq = cmove.to_sq();
         let moved_piece = self.board[to_sq.index()];
 
-        self.en_passant = undo_move_info.get_enpassant_before();
+        self.en_passant = undo_move_info.get_ep_eq();
         self.castling_rights = undo_move_info.get_castling_rights();
         self.fifty_move_rule = undo_move_info.get_fifty_move_rule();
         self.in_check = undo_move_info.in_check();
+        self.ep_hashed = undo_move_info.get_hashed_ep();
+        
 
         match cmove.movetype() {
             MoveType::Normal => {
@@ -270,6 +353,7 @@ impl NormalBoard {
                 }
             },
         }
+        self.hash = self.position_history.pop().unwrap();
         self.ply -= 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
     }
@@ -324,10 +408,6 @@ impl NormalBoard {
                 if self.board[square.add(pawn_left).index()] == pawn { return true }
             }
             if square.get_file() != File::HFile {
-                if square.add(pawn_right).index() > 63 {
-                    println!("{}", self.to_fen());
-                    println!("{}", square.to_string());
-                }
                 if self.board[square.add(pawn_right).index()] == pawn { return true }
             }
         }
@@ -385,6 +465,7 @@ impl NormalBoard {
         self.piece_sq[piece.index()][self.piece_count[piece.index()] as usize] = sq;
         self.idx_of_sq[sq.index()] = self.piece_count[piece.index()];
         self.piece_count[piece.index()] += 1;
+        self.hash ^= zobrist::add_piece(sq, piece);
     }
 
     fn remove_piece(&mut self, piece: Piece, sq: Square) {
@@ -394,6 +475,7 @@ impl NormalBoard {
         let index_in_piecetable_of_piecetype_last_piece = self.idx_of_sq[sq.index()];
         self.piece_sq[piece.index()][index_in_piecetable_of_piecetype_last_piece as usize] = sq_of_piecetype_last_piece;
         self.idx_of_sq[sq_of_piecetype_last_piece.index()] = index_in_piecetable_of_piecetype_last_piece;
+        self.hash ^= zobrist::remove_piece(sq, piece);
     }
 
     fn move_piece(&mut self, piece: Piece, from_sq: Square, to_sq: Square) {
@@ -402,6 +484,24 @@ impl NormalBoard {
         let index_in_piecetable = self.idx_of_sq[from_sq.index()];
         self.piece_sq[piece.index()][index_in_piecetable as usize] = to_sq;
         self.idx_of_sq[to_sq.index()] = index_in_piecetable;
+        self.hash ^= zobrist::move_piece(from_sq, to_sq, piece);
+    }
+    
+    pub fn is_draw(&self) -> bool { // use only for search
+        if self.fifty_move_rule >= 100 {
+            return true;
+        }
+        let len = self.position_history.len();
+        let max_back = min(len, self.fifty_move_rule as usize);
+        let mut i = 2;
+        while i <= max_back {
+            if self.hash == self.position_history[len - i] {
+                return true;
+            }
+
+            i += 2;
+        }
+        false
     }
 
     pub fn get_sq_of(&self, piece: Piece) -> Vec<Square> {
@@ -514,5 +614,7 @@ impl NormalBoard {
         fen
     }
 
+    pub fn get_hash(&self) -> u64 {
+        self.hash
+    }
 }
-

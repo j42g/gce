@@ -196,7 +196,6 @@ pub fn uci() {
                             commands.for_each(|m| {
                                 let cmove = Move::from_string(&mut board, m.to_string());
                                 board.do_move(cmove);
-                                // println!("{}", board.to_fen());
                             });
                         }
                     }

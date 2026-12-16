@@ -623,11 +623,11 @@ use super::*;
     #[test]
     fn test_undo() {
         let mut a = NormalBoard::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
-        let move_1 = Move::from_string(&mut a, "a1a2".to_string());
+        let move_1 = Move::from_string(&mut a, "a2a4".to_string());
+        let move_2 = Move::from_string(&mut a, "e1d1".to_string());
         let mut undo_move_info = a.do_move(move_1);
         a.undo_move(undo_move_info);
-        let move_2 = Move::from_string(&mut a, "e1d1".to_string());
-        a.do_move(move_2);
+        undo_move_info = a.do_move(move_2);
         a.undo_move(undo_move_info);
         assert!(a.get_castling_rights() == CastlingRights::AnyCastling);
         /*println!("{}", index);
@@ -719,4 +719,21 @@ use super::*;
         println!("{}", board.to_fen());
     }
 
+    #[test]
+    pub fn zobrist() {
+        let mut a = NormalBoard::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+        let move_1 = Move::from_string(&mut a, "a2a3".to_string());
+        //let move_2 = Move::from_string(&mut a, "e1d1".to_string());
+        
+        let hash = a.get_hash();
+        let mut undo_move_info = a.do_move(move_1);
+        a.undo_move(undo_move_info);
+        //undo_move_info = a.do_move(move_2);
+        //a.undo_move(undo_move_info);
+        assert!(a.get_hash() == hash);
+        /*println!("{}", index);
+        for i in 0..index {
+            println!("{}", Move::to_string(movelist[i]));
+        }*/
+    }
 }

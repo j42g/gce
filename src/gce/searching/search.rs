@@ -82,7 +82,7 @@ pub fn negamax_search_iterative_deepening(
         } else {
             return best_variation;
         }
-        // println!("Time passed since start: {}ms, depth: {}, line: {}", before_search.elapsed().unwrap_or_default().as_millis(), max_depth, best_variation.to_string());
+        println!("Time passed since start: {}ms, depth: {}, line: {}", before_search.elapsed().unwrap_or_default().as_millis(), max_depth, best_variation.to_string());
         if best_variation.get_eval().abs() > MATE_SCORE - 1000 || before_search.elapsed().unwrap_or_default().as_millis() as f64 > (time as f64) / 30f64 + 100f64 {
             //println!("Forced checkmate found");
             break;
@@ -169,11 +169,15 @@ fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>
     smove: Move,
     mut node_counter: &mut u32,
     stop: &Arc<AtomicBool>) -> VariationEval
-{
+    {
+    
     if *node_counter & 0xFFFF == 0 && stop.load(Ordering::Relaxed){
         return VariationEval::create(Vec::new(), 0);
     }
     *node_counter += 1;
+    if curr_depth != 0 && board.is_draw() {
+        return VariationEval::create(Vec::new(), 0);
+    }
     if !CAPTURE_ONLY {
         if board.in_check() && curr_depth >= max_depth + 10 {
             let eval  = if board.side_to_move() == Color::White {
