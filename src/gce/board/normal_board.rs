@@ -1,12 +1,11 @@
 use std::cmp::min;
 
-use rand::seq::IndexedRandom;
-
 use crate::gce::board::types::*;
+use crate::gce::eval::evaluator::*;
 use crate::gce::moves::move_generation::*;
 
 #[derive(Clone)]
-pub(crate) struct NormalBoard {
+pub(crate) struct Position {
 
     board: [Piece; 64],            // [sq] -> piece
     piece_sq: [[Square; 10]; 16],  // [piece][n] -> Square of n-th piece of type piece on board
@@ -22,16 +21,18 @@ pub(crate) struct NormalBoard {
 
     hash: u64,
     ep_hashed: bool,
-    position_history: Vec<u64>
+    position_history: Vec<u64>,
+
+    eval: Eval
 }
 
-impl NormalBoard {
+impl Position {
 
-    pub fn new() -> NormalBoard {
-        NormalBoard::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
+    pub fn new() -> Position {
+        Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1")
     }
 
-    pub fn from_fen(fen: &str) -> NormalBoard {
+    pub fn from_fen(fen: &str) -> Position {
         let split_fen: Vec<&str> = fen.split(" ").collect();
         let mut board: [Piece; 64] = [Piece::NoPiece; 64];
         let board_fen: Vec<&str> = split_fen.get(0).unwrap().split("/").collect();
@@ -114,10 +115,19 @@ impl NormalBoard {
         let half_move_count = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
         let in_check = false;
 
-        
         let position_history = Vec::new();
 
-        let mut board = NormalBoard {
+        let mut eval = Eval::new();
+        for i in 0..64 {
+            let piece = board[i as usize];
+            let sq = Square::from_u8(i);
+            if piece != Piece::NoPiece {
+                eval.add_piece(piece, sq);
+            }
+        }
+        eval.add_castling(castling_rights);
+
+        let mut board = Position {
             board,
             has_turn,
             castling_rights: castling_rights,
@@ -130,7 +140,8 @@ impl NormalBoard {
             idx_of_sq,
             hash,
             ep_hashed: hashed_ep_last_move,
-            position_history
+            position_history,
+            eval
         };
         board.update_in_check();
         board
@@ -144,7 +155,7 @@ impl NormalBoard {
         let moved_piece = self.board[from_sq.index()];
         let captured_piece = self.board[to_sq.index()];
         let move_type = cmove.movetype();
-        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check, self.ep_hashed);
+        let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check, self.ep_hashed, self.eval);
         self.position_history.push(self.hash);
 
         if self.ep_hashed {
@@ -289,6 +300,7 @@ impl NormalBoard {
         if rights_changed != CastlingRights::NoCastling { // something changed
             self.hash ^= zobrist::castling(undo_move_info.get_castling_rights());
             self.hash ^= zobrist::castling(rights_changed);
+            self.eval.remove_castling(rights_changed);
         }
         
 
@@ -354,6 +366,7 @@ impl NormalBoard {
             },
         }
         self.hash = self.position_history.pop().unwrap();
+        self.eval = undo_move_info.get_eval();
         self.ply -= 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
     }
@@ -466,6 +479,17 @@ impl NormalBoard {
         self.idx_of_sq[sq.index()] = self.piece_count[piece.index()];
         self.piece_count[piece.index()] += 1;
         self.hash ^= zobrist::add_piece(sq, piece);
+        self.eval.add_piece(piece, sq);
+        // bishop pair
+        if piece == Piece::WBishop {
+            if self.piece_count[piece.index()] == 2 {
+                self.eval.update_bishop_pair(Color::White, true);
+            }
+        } else if piece == Piece::BBishop {
+            if self.piece_count[piece.index()] == 2 {
+                self.eval.update_bishop_pair(Color::Black, true);
+            }
+        }
     }
 
     fn remove_piece(&mut self, piece: Piece, sq: Square) {
@@ -476,6 +500,17 @@ impl NormalBoard {
         self.piece_sq[piece.index()][index_in_piecetable_of_piecetype_last_piece as usize] = sq_of_piecetype_last_piece;
         self.idx_of_sq[sq_of_piecetype_last_piece.index()] = index_in_piecetable_of_piecetype_last_piece;
         self.hash ^= zobrist::remove_piece(sq, piece);
+        self.eval.remove_piece(piece, sq);
+        // bishop pair
+        if piece == Piece::WBishop {
+            if self.piece_count[piece.index()] == 1 {
+                self.eval.update_bishop_pair(Color::White, false);
+            }
+        } else if piece == Piece::BBishop {
+            if self.piece_count[piece.index()] == 1 {
+                self.eval.update_bishop_pair(Color::Black, false);
+            }
+        }
     }
 
     fn move_piece(&mut self, piece: Piece, from_sq: Square, to_sq: Square) {
@@ -485,6 +520,7 @@ impl NormalBoard {
         self.piece_sq[piece.index()][index_in_piecetable as usize] = to_sq;
         self.idx_of_sq[to_sq.index()] = index_in_piecetable;
         self.hash ^= zobrist::move_piece(from_sq, to_sq, piece);
+        self.eval.move_piece(piece, from_sq, to_sq);
     }
     
     pub fn is_draw(&self) -> bool { // use only for search
@@ -616,5 +652,9 @@ impl NormalBoard {
 
     pub fn get_hash(&self) -> u64 {
         self.hash
+    }
+
+    pub fn get_eval(&self) -> i32 {
+        self.eval.get_eval()
     }
 }

@@ -6,7 +6,7 @@ use crate::gce::board::types::*;
 use crate::gce::searching::search::*;
 use crate::gce::moves::move_generation::*;
 
-pub fn eval(board: &NormalBoard) -> i32 {
+pub fn eval(board: &Position) -> i32 {
     let mut eval: i32 = 0;
     let mut total_piece_count = 0;
 
@@ -173,6 +173,14 @@ pub fn eval(board: &NormalBoard) -> i32 {
     eval
 }
 
+pub const BISHOP_PAIR_BONUS: i32 = 50;
+pub const ROOK_ON_OPEN_FILE_BONUS: i32 = 40;
+pub const ISOLATED_PAWN_PENALITY: i32 = -30;
+pub const DOUBLE_PAWN_PENALITY: i32 = -40;
+pub const TRIPLED_PAWN_PENALITY: i32 = -80;
+pub const PASSED_PAWN_BONUS: i32 = 100;
+pub const PAWN_INFRONT_OF_KING: i32 = 20;
+
 pub const PIECE_EVAL: [i32; 16] = [0, 100, 325, 325, 500, 975, 2000, 0, 0, -100, -325, -325, -500, -975, -2000, 0];
 pub const PIECE_EVAL_UNBAISED: [i32; 16] = [0, 100, 325, 325, 500, 975, 2000, 0, 0, 100, 325, 325, 500, 975, 2000, 0];  // king is 2k on purpose
 pub const POSITIONAL_VALUES: [[i32; 64]; 16] = [[0; 64], [0; 64], WHITE_KNIGHT_POS_VALUES, WHITE_BISHOP_POS_VALUES, WHITE_ROOK_POS_VALUES, WHITE_QUEEN_POS_VALUES, [0; 64], [0; 64],
@@ -195,9 +203,9 @@ pub const WHITE_KNIGHT_POS_VALUES: [i32; 64] = [
     0, 2, 8, 8, 8, 8, 2, 0,
     2, 10, 12, 14, 14, 12, 10, 2,
     8, 12, 20, 20, 20, 20, 12, 8,
+    8, 14, 20, 25, 25, 20, 14, 8,
     8, 14, 20, 30, 30, 20, 14, 8,
-    8, 14, 20, 30, 30, 20, 14, 8,
-    8, 12, 20, 20, 20, 20, 12, 8,
+    8, 12, 30, 30, 30, 30, 12, 8,
     2, 10, 12, 14, 14, 12, 10, 2,
     0, 2, 8, 8, 8, 8, 2, 0, 
 ];
@@ -266,19 +274,19 @@ pub const WHITE_KING_ENDGAME_POS_VALUE: [f64; 64] = [
 -15f64, -10f64,-10f64,- 10f64, -10f64, -10f64, -10f64,-15f64];
 
 pub const BLACK_PAWN_POS_VALUES: [i32; 64] = [ 0,  0,  0,  0,  0,  0,  0,  0, 
--70, -70, -70, -70, -70, -70, -70, -70, 
--20, -20, -20, -20, -20, -20, -20, -20, 
--15, -15, -15, -10, -10, -15, -15, -15, 
--12, -12, -12, -20, -20, -12, -12, -12, 
--11, -11, -11, -5, -5, -11, -11, -11, 
--10, -10, -10, -10, -10, -10, -10, -10, 
+ 0,  0,  0,  0,  0,  0,  0,  0, 
+ 0,  0,  0,  0,  0,  0,  0,  0, 
+-15, -15, -15, -30, -30, -15, -15, -15, 
+20, 20, -12, -30, -30, -12, 20, 20, 
+20, 20, -11, -15, -15, -11, 20, 20, 
+-20, -20, -10, 10, 10, -10, -20, -20, 
  0,  0,  0,  0,  0,  0,  0,  0];
 
 pub const BLACK_KNIGHT_POS_VALUES: [i32; 64] = [ 0, -2, -8, -8, -8, -8, -2,  0, 
 -2, -10, -12, -14, -14, -12, -10, -2, 
--8, -12, -20, -20, -20, -20, -12, -8, 
+-8, -12, -30, -30, -30, -30, -12, -8, 
 -8, -14, -20, -30, -30, -20, -14, -8, 
--8, -14, -20, -30, -30, -20, -14, -8, 
+-8, -14, -20, -25, -25, -20, -14, -8, 
 -8, -12, -20, -20, -20, -20, -12, -8, 
 -2, -10, -12, -14, -14, -12, -10, -2, 
  0, -2, -8, -8, -8, -8, -2,  0];
@@ -442,7 +450,7 @@ pub fn flip() {
 
 #[test]
 pub fn test_eval() {
-    let mut board = NormalBoard::from_fen("r1b1kb1r/ppp1pppp/2nq1n2/8/2BP4/2N2N2/PPP2PPP/R1BQK2R b KQkq - 5 6");
+    let mut board = Position::from_fen("r1b1kb1r/ppp1pppp/2nq1n2/8/2BP4/2N2N2/PPP2PPP/R1BQK2R b KQkq - 5 6");
     let mut index = 0;
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
     let stop = Arc::new(AtomicBool::new(false));
@@ -451,7 +459,7 @@ pub fn test_eval() {
 
 #[test]
 pub fn test_eval_2() {
-    let mut board = NormalBoard::from_fen("k7/8/8/4P3/8/8/8/K7 w - - 0 1");
+    let mut board = Position::from_fen("k7/8/8/4P3/8/8/8/K7 w - - 0 1");
     let mut index = 0;
     println!("{}", eval(&board));
 }

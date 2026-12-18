@@ -31,10 +31,12 @@ mod gce {
 
     pub(crate) mod eval {
         pub(crate) mod simple_eval;
+        pub(crate) mod evaluator;
     }
 
     pub(crate) mod searching {
         pub(crate) mod search;
+        pub(crate) mod searcher;
     }
 }
 
@@ -46,7 +48,7 @@ fn main() { // rnbqkbnr/pppppppp/8/4b3/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1
 }
 
 fn eval() {
-    let mut board = NormalBoard::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
+    let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
     let mut index: usize = 0;
 
@@ -72,7 +74,7 @@ fn make_ai_data() -> Result<bool, Error> {
     // let mut rng = rand::rng();
 
     for i in 0..games {
-        board = NormalBoard::new();
+        board = Position::new();
         // play random moves
         for j in 0..premoves {
             generate_legal_moves(&mut board, &mut move_list, &mut index);
@@ -154,7 +156,7 @@ pub fn play_against_itself() {
 }
 
 pub fn uci() {
-    let mut board: NormalBoard = NormalBoard::new();
+    let mut board: Position = Position::new();
     let mut input: String = String::new();
     loop {
         input.clear();
@@ -188,10 +190,10 @@ pub fn uci() {
                         }
                         fen_str += commands.next().unwrap();
                         //println!("{}", fen_str);
-                        board = NormalBoard::from_fen(&fen_str);
+                        board = Position::from_fen(&fen_str);
                     }
                     "startpos" => {
-                        board = NormalBoard::new();
+                        board = Position::new();
                         if commands.next() == Some("moves") {
                             commands.for_each(|m| {
                                 let cmove = Move::from_string(&mut board, m.to_string());
@@ -203,7 +205,7 @@ pub fn uci() {
                 }
             }
             "go" => {
-                let mut white_ms = 60000;
+                let mut white_ms = 600000;
                 let mut black_ms = 60000;
                 if let Some(wtime) = commands.next()  {
                     if wtime == "wtime" {

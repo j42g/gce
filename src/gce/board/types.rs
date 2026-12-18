@@ -1,6 +1,6 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
-use crate::gce::{board::normal_board::NormalBoard, moves::move_generation::{MOVE_ARRAY_SIZE, generate_legal_moves}};
+use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::move_generation::{MOVE_ARRAY_SIZE, generate_legal_moves}};
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
@@ -161,6 +161,10 @@ impl Color {
             _ => panic!("Invalid Color: {}", color)
         }
     }
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
 }
 
 #[repr(u8)]
@@ -221,6 +225,10 @@ impl File {
     pub fn file_of(sq: Square) -> File {
         File::from_u8(sq.0 & 0b111)
     }
+
+    pub fn index(self) -> usize {
+        self as usize
+    }
 }
 
 #[repr(u8)]
@@ -276,6 +284,10 @@ impl Rank {
 
     pub fn rank_of(sq: Square) -> Rank {
         Rank::from_u8(sq.0 >> 3)
+    }
+
+    pub fn index(self) -> usize {
+        self as usize
     }
 }
 
@@ -383,7 +395,11 @@ impl Square {
     }
 
     pub fn get_rank(self) -> Rank {
-        Rank::from_u8(self.0 / 8)
+        Rank::from_u8(self.0 >> 3)
+    }
+
+    pub fn get_file_rank(self) -> (File, Rank) {
+        (File::from_u8(self.0 & 7), Rank::from_u8(self.0 >> 3))
     }
 
     pub fn add(self, dir: Direction) -> Square {
@@ -419,7 +435,7 @@ impl Move {
     pub const BLACK_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::G8.0 as u16));
     pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::C8.0 as u16));
 
-    pub fn from_string(board: &mut NormalBoard, move_string: String) -> Move {
+    pub fn from_string(board: &mut Position, move_string: String) -> Move {
         let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
         let mut index = 0;
         generate_legal_moves(board, &mut move_list, &mut index);
@@ -666,11 +682,11 @@ impl CastlingRights {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool);
+pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool, Eval);
 
 impl UndoMoveInfo {
-    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool, hashed_ep: bool) -> UndoMoveInfo {
-        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check, hashed_ep)
+    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool, hashed_ep: bool, eval: Eval) -> UndoMoveInfo {
+        UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check, hashed_ep, eval)
     }
 
     pub fn get_castling_rights(self) -> CastlingRights {
@@ -699,6 +715,10 @@ impl UndoMoveInfo {
 
     pub fn get_hashed_ep(self) -> bool {
         self.6
+    }
+
+    pub fn get_eval(self) -> Eval {
+        self.7
     }
 }
 
@@ -861,7 +881,7 @@ use crate::gce::board::types::*;
 }
 
 pub struct SearchContext<'a> {
-    board: &'a mut NormalBoard,
+    board: &'a mut Position,
     move_list: &'a mut [Move; MOVE_ARRAY_SIZE],
     index: &'a mut usize,
     max_depth: u8,
@@ -870,7 +890,7 @@ pub struct SearchContext<'a> {
 }
 
 impl<'a> SearchContext<'a> {
-    pub fn create(board: &'a mut NormalBoard, move_list: &'a mut [Move; MOVE_ARRAY_SIZE], index: &'a mut usize, max_depth: u8, searched_nodes: u32, stop_flag: Arc<AtomicBool>) -> SearchContext<'a> {
+    pub fn create(board: &'a mut Position, move_list: &'a mut [Move; MOVE_ARRAY_SIZE], index: &'a mut usize, max_depth: u8, searched_nodes: u32, stop_flag: Arc<AtomicBool>) -> SearchContext<'a> {
         SearchContext{board, move_list, index, max_depth, searched_nodes, stop_flag}
     }
 

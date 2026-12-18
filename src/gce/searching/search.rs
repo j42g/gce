@@ -15,7 +15,7 @@ const INIT_MAX_DEPTH: u8 = 4;
 const INF: i32 = 1_000_000_000;
 
 
-pub fn search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8)  {
+pub fn search(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8)  {
     let mut best_move;
     let mut moves;
     for depth in 0.. {
@@ -29,7 +29,7 @@ pub fn search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], 
     
 }
 
-fn rec_search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8) -> Vec<MoveEval> {
+fn rec_search(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8) -> Vec<MoveEval> {
     let mut eval_moves = Vec::new();
     let start_index = *index;
     generate_legal_moves(board, move_list, index); // This is bad, because this plays the moves, which we will do again here.
@@ -60,7 +60,7 @@ fn rec_search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], 
 }
 
 pub fn negamax_search_iterative_deepening(
-    board: &mut NormalBoard,
+    board: &mut Position,
     move_list: &mut [Move; MOVE_ARRAY_SIZE],
     index: &mut usize,
     start_depth: u8,
@@ -80,9 +80,12 @@ pub fn negamax_search_iterative_deepening(
         if !stop.load(Ordering::Relaxed) {
             best_variation = search_result;
         } else {
+            if search_result.get_first_move() != None {
+                return search_result;
+            }
             return best_variation;
         }
-        println!("Time passed since start: {}ms, depth: {}, line: {}", before_search.elapsed().unwrap_or_default().as_millis(), max_depth, best_variation.to_string());
+        println!("Time passed since start: {}ms, depth: {}, line: {}, nodes: {}", before_search.elapsed().unwrap_or_default().as_millis(), max_depth, best_variation.to_string(), node_counter);
         if best_variation.get_eval().abs() > MATE_SCORE - 1000 || before_search.elapsed().unwrap_or_default().as_millis() as f64 > (time as f64) / 30f64 + 100f64 {
             //println!("Forced checkmate found");
             break;
@@ -103,7 +106,7 @@ fn sort_move_to_first(move_list: &mut [Move; MOVE_ARRAY_SIZE], start_index: usiz
 
 }
 
-fn negamax_search_all_with_start_move(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, smove: Move) -> Vec<VariationEval> {
+fn negamax_search_all_with_start_move(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, smove: Move) -> Vec<VariationEval> {
     let mut alpha = -INF;
     let beta = INF;
     let mut evals = Vec::new();
@@ -131,7 +134,7 @@ fn negamax_search_all_with_start_move(board: &mut NormalBoard, move_list: &mut [
     evals
 }
 
-fn negamax_search_all(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8) -> Vec<VariationEval> {
+fn negamax_search_all(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8) -> Vec<VariationEval> {
     let mut alpha = -INF;
     let beta = INF;
     let mut evals = Vec::new();
@@ -159,7 +162,7 @@ fn negamax_search_all(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY
 }
 
 fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>(
-    board: &mut NormalBoard,
+    board: &mut Position,
     move_list: &mut [Move; MOVE_ARRAY_SIZE],
     index: &mut usize,
     max_depth: u8,
@@ -181,9 +184,9 @@ fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>
     if !CAPTURE_ONLY {
         if board.in_check() && curr_depth >= max_depth + 10 {
             let eval  = if board.side_to_move() == Color::White {
-                eval(board)
+                board.get_eval()
             } else {
-                -eval(board)
+                -board.get_eval()
             };
             return VariationEval::create(Vec::new(), eval);
         }
@@ -216,9 +219,9 @@ fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>
     let mut best_variation = VARIATION_EVAL_NONE;
     if CAPTURE_ONLY {
         let eval  = if board.side_to_move() == Color::White {
-            eval(board)
+            board.get_eval()
         } else {
-            -eval(board)
+            -board.get_eval()
         };
         best_variation = VariationEval::create(Vec::new(), eval);
         best_value = eval;
@@ -286,7 +289,7 @@ fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>
         board.undo_move(undo_move_info);
         if *node_counter & 0xFFFF == 0 && stop.load(Ordering::Relaxed){
             *index = start_index;
-            return VariationEval::create(Vec::new(), 0);
+            return best_variation;
         }
         child_variation_eval.flip();
         child_variation_eval.prepend_move(cmove);
@@ -316,7 +319,7 @@ fn negamax_search_pseudo_legal<const START_MOVE: bool, const CAPTURE_ONLY: bool>
     best_variation
 }
 
-fn negamax_search_with_start_move(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, mut alpha: i32, beta: i32, smove: Move) -> VariationEval {
+fn negamax_search_with_start_move(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, mut alpha: i32, beta: i32, smove: Move) -> VariationEval {
     if curr_depth >= max_depth && !board.in_check() {
         let eval  = if board.side_to_move() == Color::White {
             eval(board)
@@ -361,7 +364,7 @@ fn negamax_search_with_start_move(board: &mut NormalBoard, move_list: &mut [Move
     best_variation
 }
 
-fn negamax_search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, mut alpha: i32, beta: i32) -> VariationEval {
+fn negamax_search(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, max_depth: u8, curr_depth: u8, mut alpha: i32, beta: i32) -> VariationEval {
     if curr_depth >= max_depth && !board.in_check() {
         let eval  = if board.side_to_move() == Color::White {
             eval(board)
@@ -406,11 +409,11 @@ fn negamax_search(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZ
     best_variation
 }
 
-fn sort_moves(board: &mut NormalBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], start_index: usize, end_index: usize) {
+fn sort_moves(board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], start_index: usize, end_index: usize) {
     move_list[start_index..end_index].sort_by_key(|m| -grade_move(board, *m));
 }
 
-fn grade_move(board: &NormalBoard, cmove: Move) -> i32 {
+fn grade_move(board: &Position, cmove: Move) -> i32 {
     let captured = board.at_sq(cmove.to_sq());
     let capturer = board.at_sq(cmove.from_sq());
     return (PIECE_EVAL_UNBAISED[captured as usize] << 4) - PIECE_EVAL_UNBAISED[capturer as usize];
@@ -423,7 +426,7 @@ mod tests {
 
     #[test]
     pub fn test_starting_pos_eval() {
-        let mut board = NormalBoard::from_fen("r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4");
+        let mut board = Position::from_fen("r1bqkbnr/ppp2ppp/2np4/4p3/2B1P3/5Q2/PPPP1PPP/RNB1K1NR w KQkq - 0 4");
         let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
         //let mut res = search(&mut board, &mut move_list, &mut index, 4);
@@ -439,7 +442,7 @@ mod tests {
 
     #[test]
     pub fn test_negamax_search() { // r3r1k1/p4ppp/2p2n2/1p6/3P1qb1/2NQ2R1/PPB2PP1/R1B3K1 b - - 6 18
-        let mut board = NormalBoard::from_fen("6k1/5ppp/8/8/8/1rrrr3/8/R5K1 w - - 0 1");
+        let mut board = Position::from_fen("6k1/5ppp/8/8/8/1rrrr3/8/R5K1 w - - 0 1");
         let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
         //let res = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index, 5000);
