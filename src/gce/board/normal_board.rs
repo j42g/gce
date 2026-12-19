@@ -540,13 +540,14 @@ impl Position {
         false
     }
 
-    pub fn get_sq_of(&self, piece: Piece) -> Vec<Square> {
-        let count = self.piece_count[piece as usize] as usize;
-        let mut pieces = Vec::with_capacity(count);
-        for i in 0..count {
-            pieces.push(self.piece_sq[piece.index()][i]);
-        }
-        pieces
+    pub fn get_sq_of(&self, piece: Piece) -> &[Square] {
+        let piece_index = piece.index();
+        let count = self.piece_count[piece_index] as usize;
+        &self.piece_sq[piece_index][..count]
+    }
+
+    pub fn get_king_sq(&self, king: Piece) -> Square {
+        self.piece_sq[king.index()][0]
     }
 
     pub fn get_piece_count(&self, piece: Piece) -> u8 {

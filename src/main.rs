@@ -11,13 +11,11 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::thread;
 use std::time::Duration;
-use rand::RngExt;
 
 use crate::gce::board::types::*;
 use crate::gce::board::normal_board::*;
 use crate::gce::moves::move_generation::*;
 use crate::gce::searching::search::*;
-use crate::gce::eval::simple_eval::*;
 
 mod gce {
     pub(crate) mod board {
@@ -27,10 +25,11 @@ mod gce {
     }
     pub(crate) mod moves{
         pub(crate) mod move_generation;
+        pub(crate) mod move_generator;
     }
 
     pub(crate) mod eval {
-        pub(crate) mod simple_eval;
+        pub(crate) mod eval_consts;
         pub(crate) mod evaluator;
     }
 
@@ -58,7 +57,7 @@ fn eval() {
     let result = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index, 0, 10, 10000000, stop_arc);
 }
 
-fn make_ai_data() -> Result<bool, Error> {
+/*fn make_ai_data() -> Result<bool, Error> {
     let games = 10;
     let premoves = 10;
 
@@ -111,7 +110,7 @@ fn make_ai_data() -> Result<bool, Error> {
     }
 
     Ok(false)
-}
+}*/
 
 
 pub fn console_game() {

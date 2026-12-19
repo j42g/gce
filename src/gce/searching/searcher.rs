@@ -7,7 +7,7 @@ use std::time::SystemTime;
 use crate::gce::board::normal_board::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
-use crate::gce::eval::simple_eval::*;
+use crate::gce::eval::eval_consts::*;
 use crate::gce::moves::move_generation::*;
 
 pub struct Searcher {

@@ -1,6 +1,6 @@
 
 use crate::gce::board::types::*;
-use crate::gce::eval::simple_eval::*;
+use crate::gce::eval::eval_consts::*;
 use crate::gce::moves::move_generation::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]

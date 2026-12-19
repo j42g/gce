@@ -1,0 +1,39 @@
+// keine Ahnung was das ist
+Time passed since start: 0ms, depth: 0, line: Eval: 0, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 18, b1c3 , nodes: 41
+Time passed since start: 0ms, depth: 2, line: Eval: 0, b1c3 b8c6 , nodes: 263
+Time passed since start: 2ms, depth: 3, line: Eval: 18, b1c3 b8c6 g1f3 , nodes: 4153
+Time passed since start: 20ms, depth: 4, line: Eval: 0, b1c3 b8c6 g1f3 g8f6 , nodes: 31990
+Time passed since start: 290ms, depth: 5, line: Eval: 2, c2c4 g8f6 b1c3 b8c6 g1f3 , nodes: 521266
+Time passed since start: 1713ms, depth: 6, line: Eval: 0, d2d4 d7d5 b1c3 g8f6 g1f3 b8c6 , nodes: 2688376
+Time passed since start: 16355ms, depth: 7, line: Eval: 42, g1f3 h7h5 d2d4 g8f6 c1g5 f6e4 g5f4 , nodes: 26448224
+
+// incremental updates to eval
+Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 58, b1c3 , nodes: 41
+Time passed since start: 0ms, depth: 2, line: Eval: 38, b1c3 e7e6 , nodes: 309
+Time passed since start: 0ms, depth: 3, line: Eval: 56, b1c3 e7e6 g1f3 , nodes: 4431
+Time passed since start: 4ms, depth: 4, line: Eval: 38, b1c3 e7e6 g1f3 b8c6 , nodes: 13238
+Time passed since start: 67ms, depth: 5, line: Eval: 40, b1c3 g8f6 g1f3 b8c6 b2b3 , nodes: 272761
+Time passed since start: 729ms, depth: 6, line: Eval: 20, b1c3 g8f6 a2a3 e7e6 g1f3 b8c6 , nodes: 2174004
+Time passed since start: 9305ms, depth: 7, line: Eval: 26, b1a3 e7e6 a3c4 b8c6 g1f3 d8f6 c2c3 , nodes: 30937974
+
+// piece Buffers
+Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 58, b1c3 , nodes: 41
+Time passed since start: 0ms, depth: 2, line: Eval: 38, b1c3 e7e6 , nodes: 309
+Time passed since start: 0ms, depth: 3, line: Eval: 56, b1c3 e7e6 g1f3 , nodes: 4431
+Time passed since start: 2ms, depth: 4, line: Eval: 38, b1c3 e7e6 g1f3 b8c6 , nodes: 13238
+Time passed since start: 60ms, depth: 5, line: Eval: 40, b1c3 g8f6 g1f3 b8c6 b2b3 , nodes: 272761
+Time passed since start: 518ms, depth: 6, line: Eval: 20, b1c3 g8f6 a2a3 e7e6 g1f3 b8c6 , nodes: 2174004
+Time passed since start: 6747ms, depth: 7, line: Eval: 26, b1a3 e7e6 a3c4 b8c6 g1f3 d8f6 c2c3 , nodes: 30937974
+
+// pieces just being reused, no copying into buffers
+Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 58, b1c3 , nodes: 41
+Time passed since start: 0ms, depth: 2, line: Eval: 38, b1c3 e7e6 , nodes: 309
+Time passed since start: 0ms, depth: 3, line: Eval: 56, b1c3 e7e6 g1f3 , nodes: 4431
+Time passed since start: 2ms, depth: 4, line: Eval: 38, b1c3 e7e6 g1f3 b8c6 , nodes: 13238
+Time passed since start: 47ms, depth: 5, line: Eval: 40, b1c3 g8f6 g1f3 b8c6 b2b3 , nodes: 272761
+Time passed since start: 501ms, depth: 6, line: Eval: 20, b1c3 g8f6 a2a3 e7e6 g1f3 b8c6 , nodes: 2174004
+Time passed since start: 6680ms, depth: 7, line: Eval: 26, b1a3 e7e6 a3c4 b8c6 g1f3 d8f6 c2c3 , nodes: 30937974

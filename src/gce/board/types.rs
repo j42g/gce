@@ -1,6 +1,6 @@
 use std::sync::{Arc, atomic::AtomicBool};
 
-use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::move_generation::{MOVE_ARRAY_SIZE, generate_legal_moves}};
+use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::{move_generation::MOVE_ARRAY_SIZE, move_generator::MoveGenerator}};
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
@@ -438,7 +438,8 @@ impl Move {
     pub fn from_string(board: &mut Position, move_string: String) -> Move {
         let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
         let mut index = 0;
-        generate_legal_moves(board, &mut move_list, &mut index);
+        let mut move_generator = MoveGenerator::new();
+        move_generator.generate_legal_moves(board, &mut move_list, &mut index);
         for i in 0..index {
             if move_list[i].to_string() == move_string {
                 return move_list[i];
