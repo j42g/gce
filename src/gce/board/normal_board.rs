@@ -658,4 +658,12 @@ impl Position {
     pub fn get_eval(&self) -> i32 {
         self.eval.get_eval()
     }
+
+    pub fn get_sided_eval(&self) -> i32 {
+        if self.has_turn == Color::White {
+            self.eval.get_eval()
+        } else {
+            -self.eval.get_eval()
+        }
+    }
 }

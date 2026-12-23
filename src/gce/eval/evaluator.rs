@@ -120,12 +120,6 @@ impl Eval {
 
         let white_king_sq = self.king_sqs[Color::White.index()];
         let black_king_sq = self.king_sqs[Color::Black.index()];
-        if !(white_king_sq.to_u8() <= 63) {
-            println!("PROBLEM")
-        }
-        if !(black_king_sq.to_u8() <= 63) {
-            println!("PROBLEM")
-        }
 
         if white_king_sq.get_rank() != Rank::Rank8 {
 

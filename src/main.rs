@@ -2,8 +2,6 @@ extern crate core;
 
 
 use std::io;
-use std::io::BufWriter;
-use std::io::Error;
 use std::io::Write;
 use std::io::stdout;
 use std::sync::Arc;
@@ -15,7 +13,7 @@ use std::time::Duration;
 use crate::gce::board::types::*;
 use crate::gce::board::normal_board::*;
 use crate::gce::moves::move_generation::*;
-use crate::gce::searching::search::*;
+use crate::gce::searching::searcher::Searcher;
 
 mod gce {
     pub(crate) mod board {
@@ -34,27 +32,31 @@ mod gce {
     }
 
     pub(crate) mod searching {
-        pub(crate) mod search;
         pub(crate) mod searcher;
     }
 }
 
-fn main() { // rnbqkbnr/pppppppp/8/4b3/8/8/PPPPPPPP/RNBQKBNR b KQkq - 0 1
+fn main() { // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
     //flip();
     //make_ai_data();
-    //eval();
+    eval();
     uci();
 }
 
 fn eval() {
-    let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
+    // let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
+    let mut board = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
     let mut index: usize = 0;
+
+    println!("{}", board.get_sided_eval());
 
     let stop = AtomicBool::new(false);
     let stop_arc = Arc::new(stop);
 
-    let result = negamax_search_iterative_deepening(&mut board, &mut move_list, &mut index, 0, 10, 10000000, stop_arc);
+
+    let mut seacher = Searcher::new(&mut board, &mut move_list, &mut index, stop_arc);
+    let result = seacher.search(0, 100, 10000000);
 }
 
 /*fn make_ai_data() -> Result<bool, Error> {
@@ -204,7 +206,7 @@ pub fn uci() {
                 }
             }
             "go" => {
-                let mut white_ms = 600000;
+                let mut white_ms = 60000;
                 let mut black_ms = 60000;
                 if let Some(wtime) = commands.next()  {
                     if wtime == "wtime" {
@@ -226,7 +228,8 @@ pub fn uci() {
 
                 let time = if board.side_to_move() == Color::White {white_ms} else {black_ms};
                 let handle = thread::spawn(move || {
-                    let result = negamax_search_iterative_deepening(&mut nboard, &mut move_list, &mut index, 0, 20, time, stop_arc_search);
+                    let mut seacher = Searcher::new(&mut nboard, &mut move_list, &mut index, stop_arc_search);
+                    let result = seacher.search(0, 100, time);
                     println!("bestmove {}", result.get_first_move().unwrap().to_string());
                     stdout().flush()
                 });

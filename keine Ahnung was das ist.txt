@@ -37,3 +37,14 @@ Time passed since start: 2ms, depth: 4, line: Eval: 38, b1c3 e7e6 g1f3 b8c6 , no
 Time passed since start: 47ms, depth: 5, line: Eval: 40, b1c3 g8f6 g1f3 b8c6 b2b3 , nodes: 272761
 Time passed since start: 501ms, depth: 6, line: Eval: 20, b1c3 g8f6 a2a3 e7e6 g1f3 b8c6 , nodes: 2174004
 Time passed since start: 6680ms, depth: 7, line: Eval: 26, b1a3 e7e6 a3c4 b8c6 g1f3 d8f6 c2c3 , nodes: 30937974
+
+// searcher struct + search improvements
+Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 63, d2d4 , nodes: 43
+Time passed since start: 0ms, depth: 2, line: Eval: 18, d2d4 e7e6 , nodes: 410
+Time passed since start: 0ms, depth: 3, line: Eval: 41, d2d4 e7e6 e2e4 , nodes: 4749
+Time passed since start: 5ms, depth: 4, line: Eval: 18, d2d4 g8f6 g1f3 e7e6 , nodes: 25222
+Time passed since start: 35ms, depth: 5, line: Eval: 39, d2d4 e7e6 e2e4 d7d5 b1c3 , nodes: 151310
+Time passed since start: 566ms, depth: 6, line: Eval: 16, d2d4 d7d5 g1f3 e7e6 b1c3 g8f6 , nodes: 1842152
+Time passed since start: 3067ms, depth: 7, line: Eval: 33, d2d4 e7e6 e2e4 d7d5 d1d3 b8c6 g1f3 , nodes: 13126363
+Time passed since start: 34746ms, depth: 8, line: Eval: 14, e2e4 e7e5 g1f3 d7d5 f3e5 d5e4 f1c4 g8h6 , nodes: 116075688
