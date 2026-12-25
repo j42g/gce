@@ -39,7 +39,7 @@ mod gce {
 fn main() { // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
     //flip();
     //make_ai_data();
-    eval();
+    //eval();
     uci();
 }
 
