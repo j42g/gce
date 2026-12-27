@@ -12,17 +12,14 @@ use std::time::Duration;
 
 use crate::gce::board::types::*;
 use crate::gce::board::normal_board::*;
-use crate::gce::moves::move_generation::*;
 use crate::gce::searching::searcher::Searcher;
 
 mod gce {
     pub(crate) mod board {
         pub(crate) mod normal_board;
         pub(crate) mod types;
-        pub(crate) mod bitboard;
     }
     pub(crate) mod moves{
-        pub(crate) mod move_generation;
         pub(crate) mod move_generator;
     }
 

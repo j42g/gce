@@ -1,7 +1,6 @@
 
 use crate::gce::board::types::*;
 use crate::gce::eval::eval_consts::*;
-use crate::gce::moves::move_generation::*;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Eval {
@@ -22,7 +21,7 @@ impl Eval {
         let eval_king_safety = 0;
 
         let pawn_mask = [[0; 8]; 2];
-        let king_sqs = [Square::NONE; 2];
+        let king_sqs = [Square::None; 2];
 
 
 
@@ -40,12 +39,12 @@ impl Eval {
         if piece.piecetype() == PieceType::Pawn {
             self.pawn_mask[piece.color().index()][sq.get_file().index()] ^= 1 << sq.get_rank().index();
             self.update_pawn_structure();
-            if self.king_sqs[Color::White.index()] != Square::NONE &&  self.king_sqs[Color::Black.index()] != Square::NONE {
+            if self.king_sqs[Color::White.index()] != Square::None &&  self.king_sqs[Color::Black.index()] != Square::None {
                 self.update_king_safety();
             }
         } else if piece.piecetype() == PieceType::King {
             self.king_sqs[piece.color().index()] = sq;
-            if self.king_sqs[Color::White.index()] != Square::NONE &&  self.king_sqs[Color::Black.index()] != Square::NONE {
+            if self.king_sqs[Color::White.index()] != Square::None &&  self.king_sqs[Color::Black.index()] != Square::None {
                 self.update_king_safety();
             }
         }

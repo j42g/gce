@@ -1,6 +1,6 @@
-use std::sync::{Arc, atomic::AtomicBool};
+use std::{fmt::Formatter, sync::{Arc, atomic::AtomicBool}};
 
-use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::{move_generation::MOVE_ARRAY_SIZE, move_generator::MoveGenerator}};
+use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::{move_generator::MoveGenerator}};
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
@@ -21,15 +21,15 @@ impl Piece {
     pub const PIECES: [Piece; 12] = [Piece::WPawn, Piece::WKing, Piece::WBishop, Piece::WRook, Piece::WQueen, Piece::WKing, 
                                      Piece::BPawn, Piece::BKing, Piece::BBishop, Piece::BRook, Piece::BQueen, Piece::BKing];
 
-    pub fn from_type_and_color(piecetype: PieceType, color: Color) -> Piece {
+    pub const fn from_type_and_color(piecetype: PieceType, color: Color) -> Piece {
         Piece::from_u8(((color as u8) << 3) | (piecetype as u8))
     }
 
-    pub fn piecetype(self) -> PieceType {
+    pub const fn piecetype(self) -> PieceType {
         PieceType::from_u8((self as u8) & 0b111)
     }
     
-    pub fn color(self) -> Color {
+    pub const fn color(self) -> Color {
         Color::from_u8(self as u8 >> 3)
     }
     
@@ -47,16 +47,16 @@ impl Piece {
             "Q" => Piece::WQueen,
             "k" => Piece::BKing,
             "K" => Piece::WKing,
-            &_ => panic!("Unknown piece: {}", c)
+            &_ => panic!("Invalid piece: {}", c)
 
         }
     }
 
-    pub fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self as usize
     }
 
-    pub fn from_u8(piece: u8) -> Piece {
+    pub const fn from_u8(piece: u8) -> Piece {
         match piece {
             0 => Piece::NoPiece,
             1 => Piece::WPawn,
@@ -71,7 +71,7 @@ impl Piece {
             12 => Piece::BRook,
             13 => Piece::BQueen,
             14 => Piece::BKing,
-            _ => { panic!("Invalid piece: {}", piece); }
+            _ => { panic!("Invalid piece"); }
         }
     }
 
@@ -106,9 +106,8 @@ pub enum PieceType {
     King = 6
 }
 
-
 impl PieceType {
-    pub fn from_u8(piecetype: u8) -> PieceType {
+    pub const fn from_u8(piecetype: u8) -> PieceType {
         match piecetype {
             0 => PieceType::NoPieceType,
             1 => PieceType::Pawn,
@@ -117,7 +116,7 @@ impl PieceType {
             4 => PieceType::Rook,
             5 => PieceType::Queen,
             6 => PieceType::King,
-            _ => panic!("Invalid Piecetype, {}", piecetype)
+            _ => panic!("Invalid Piecetype")
         }
     }
     
@@ -129,8 +128,12 @@ impl PieceType {
             "r" => 4,
             "q" => 5,
             "k" => 6,
-            _ => panic!("Unknown Piecetype: {}", piece)
+            _ => panic!("Invalid Piecetype: {}", piece)
         }
+    }
+
+    pub const fn index(self) -> usize {
+        self as usize
     }
 
     pub fn to_string(self) -> String {
@@ -154,16 +157,31 @@ pub enum Color {
 }
 
 impl Color {
-    pub fn from_u8(color: u8) -> Color {
+    pub const fn from_u8(color: u8) -> Color {
         match color {
             0 => Color::White,
             1 => Color::Black,
-            _ => panic!("Invalid Color: {}", color)
+            _ => panic!("Invalid Color")
         }
     }
 
-    pub fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self as usize
+    }
+
+    pub const fn flip(self) -> Color {
+        match self {
+            Color::White => Color::Black,
+            Color::Black => Color::White,
+        }
+    }
+
+    pub fn from_string(s: String) -> Color {
+        match s.as_str() {
+            "w" => Color::White,
+            "b" => Color::Black,
+            _ => panic!("Invalid color: {}", s)
+        }
     }
 }
 
@@ -181,7 +199,7 @@ pub enum File {
 }
 
 impl File {
-    pub fn from_u8(file: u8) -> File {
+    pub const fn from_u8(file: u8) -> File {
         match file {
             0 => File::AFile,
             1 => File::BFile,
@@ -191,7 +209,7 @@ impl File {
             5 => File::FFile,
             6 => File::GFile,
             7 => File::HFile,
-            _ => panic!("Invalid File: {}", file),
+            _ => panic!("Invalid file"),
         }
     }
 
@@ -205,12 +223,12 @@ impl File {
             "f" => File::FFile,
             "g" => File::GFile,
             "h" => File::HFile,
-            _ => panic!("Invalid File: {}", file),
+            _ => panic!("Invalid file: {}", file),
         }
     }
 
-    pub fn to_string(file: File) -> String {
-        match file {
+    pub fn to_string(self) -> String {
+        match self {
             File::AFile => "a",
             File::BFile => "b",
             File::CFile => "c",
@@ -222,11 +240,7 @@ impl File {
         }.to_string()
     }
 
-    pub fn file_of(sq: Square) -> File {
-        File::from_u8(sq.0 & 0b111)
-    }
-
-    pub fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self as usize
     }
 }
@@ -245,7 +259,7 @@ pub enum Rank {
 }
 
 impl Rank {
-    pub fn from_u8(rank: u8) -> Rank {
+    pub const fn from_u8(rank: u8) -> Rank {
         match rank {
             0 => Rank::Rank1,
             1 => Rank::Rank2,
@@ -255,7 +269,7 @@ impl Rank {
             5 => Rank::Rank6,
             6 => Rank::Rank7,
             7 => Rank::Rank8,
-            _ => panic!("Invalid Rank: {}", rank),
+            _ => panic!("Invalid rank"),
         }
     }
 
@@ -273,20 +287,11 @@ impl Rank {
         }
     }
 
-    pub fn to_string(rank: Rank) -> String {
-        if (rank as u8) < 8 {
-            ((rank as u8) + 1).to_string()
-        } else {
-            panic!("Invalid Rank: {}", rank as u8)
-        }
-
+    pub fn to_string(self) -> String {
+        ((self as u8) + 1).to_string()
     }
 
-    pub fn rank_of(sq: Square) -> Rank {
-        Rank::from_u8(sq.0 >> 3)
-    }
-
-    pub fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self as usize
     }
 }
@@ -296,7 +301,7 @@ pub struct Square(u8);
 
 // Encoded as numbers starting from A1 to H8. Note that NONE is needed for En Passant, but this should never index into the board of course.
 impl Square {
-    pub const NONE: Self = Self(64);
+    pub const None: Self = Self(64);
 
     pub const A1: Self = Self(0);
     pub const B1: Self = Self(1);
@@ -370,54 +375,54 @@ impl Square {
     pub const G8: Self = Self(62);
     pub const H8: Self = Self(63);
 
-    pub fn from_u8(sq: u8) -> Square {
+    pub const fn from_u8(sq: u8) -> Square {
         Square(sq)
     }
 
-    pub fn to_u8(self) -> u8 {
+    pub const fn to_u8(self) -> u8 {
         self.0
     }
 
-    pub fn from_i8(sq: i8) -> Square {
+    pub const fn from_i8(sq: i8) -> Square {
         Square(sq as u8)
     }
 
-    pub fn to_i8(self) -> i8 {
+    pub const fn to_i8(self) -> i8 {
         self.0 as i8
     }
 
-    pub fn index(self) -> usize {
+    pub const fn index(self) -> usize {
         self.0 as usize
     }
 
-    pub fn get_file(self) -> File {
+    pub const fn get_file(self) -> File {
         File::from_u8(self.0 & 7) // acts as mod 8
     }
 
-    pub fn get_rank(self) -> Rank {
+    pub const fn get_rank(self) -> Rank {
         Rank::from_u8(self.0 >> 3)
     }
 
-    pub fn get_file_rank(self) -> (File, Rank) {
+    pub const fn get_file_rank(self) -> (File, Rank) {
         (File::from_u8(self.0 & 7), Rank::from_u8(self.0 >> 3))
     }
 
-    pub fn add(self, dir: Direction) -> Square {
+    pub const fn add(self, dir: Direction) -> Square {
         Square::from_u8((self.0 as i8 + dir as i8) as u8)
     }
 
-    pub fn sub(self, dir: Direction) -> Square {
+    pub const fn sub(self, dir: Direction) -> Square {
         Square::from_u8((self.0 as i8 - dir as i8) as u8)
     }
 
     pub fn from_string(sq: String) -> Square { // sq soll sowas wie e3 sein, also "file""rank"
         let file = File::from_string(sq.chars().nth(0).unwrap().to_string());
         let rank = Rank::from_string(sq.chars().nth(1).unwrap().to_string());
-        Square((file as u8) + (rank as u8) * 8)
+        Square((file as u8) + ((rank as u8) << 3))
     }
 
     pub fn to_string(self) -> String {
-        File::to_string(File::file_of(self)) + &Rank::to_string(Rank::rank_of(self))
+        self.get_file().to_string() + &self.get_rank().to_string()
     }
 }
 
@@ -427,6 +432,7 @@ impl Square {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Move(u16);
 pub const MOVE_NONE: Move = Move(0);
+pub const MOVE_ARRAY_SIZE: usize = 4096;
 
 impl Move {
 
@@ -544,9 +550,15 @@ pub enum Direction {
 }
 
 impl Direction {
-    pub const DIRECTIONS_QUEEN_I8: [i8; 8] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8, Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
-    pub const DIRECTIONS_BISHOP_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
-    pub const DIRECTIONS_ROOK_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
+    pub const DIRECTIONS_KNIGHT: [Direction; 8] = [Direction::NorthNorthEast, Direction::NorthNorthWest,
+                                               Direction::WestNorthWest, Direction::WestSouthWest,
+                                               Direction::SouthSouthWest, Direction::SouthSouthEast,
+                                               Direction::EastSouthEast, Direction::EastNorthEast];
+
+    pub const DIRECTIONS_BISHOP: [Direction; 4] = [Direction::NorthEast, Direction::SouthEast, Direction::SouthWest, Direction::NorthWest];
+    pub const DIRECTIONS_ROOK: [Direction; 4] = [Direction::North, Direction::East, Direction::South, Direction::West];
+    pub const DIRECTIONS_QUEEN: [Direction; 8] = [Direction::NorthEast, Direction::SouthEast, Direction::SouthWest, Direction::NorthWest,
+                                                  Direction::North, Direction::East, Direction::South, Direction::West];
 }
 
 #[repr(u8)]
@@ -573,7 +585,7 @@ pub enum CastlingRights {
 }
 
 impl CastlingRights {
-    pub fn from_u8(cr: u8) -> CastlingRights {
+    pub const fn from_u8(cr: u8) -> CastlingRights {
         match cr {
             0 => CastlingRights::NoCastling,
             0b0001 => CastlingRights::WhiteOO,
@@ -591,8 +603,7 @@ impl CastlingRights {
             0b1011 => CastlingRights::KQq,
             0b1101 => CastlingRights::Kkq,
             0b1110 => CastlingRights::Qkq,
-            
-            _ => panic!("Invalid Castlingtype, {}", cr)
+            _ => panic!("Invalid castlingright")
         }
     }
 
@@ -613,6 +624,17 @@ impl CastlingRights {
             }
             CastlingRights::from_u8(castling_rights_u8)
         }  
+    }
+
+    pub const fn and(self, rhs: Self) -> Self {
+        CastlingRights::from_u8(self as u8 & rhs as u8)
+    }
+
+    pub const fn of_color(self, color: Color) -> CastlingRights {
+        match color {
+            Color::White => self.and(CastlingRights::WhiteCastling),
+            Color::Black => self.and(CastlingRights::BlackCastling),
+        }
     }
 
     pub fn any_castling(self) -> bool {
@@ -681,6 +703,7 @@ impl CastlingRights {
     }
     
 }
+
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool, Eval);
@@ -788,7 +811,6 @@ impl VariationEval {
 const ZOBRIST_SIZE: usize = 960;
 
 pub mod zobrist {
-    use std::future::pending;
 
 use crate::gce::board::types::*;
 
@@ -904,4 +926,149 @@ impl<'a> SearchContext<'a> {
     }
 }
 
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct BitBoard {
+    bb: u64
+}
+
+impl BitBoard {
+    pub(crate) const ZERO: BitBoard = BitBoard::new(0);
+    pub(crate) const ONE: BitBoard = BitBoard::new(1);
+
+    pub const fn new(bb: u64) -> BitBoard {
+        BitBoard { bb }
+    }
+
+    pub const fn from_sq(sq: Square) -> BitBoard {
+        BitBoard::new(1 << sq.to_u8())
+    }
+
+    pub const fn lsb(&self) -> Square {
+        debug_assert!(self.bb != 0);
+
+        Square::from_u8(self.bb.trailing_zeros() as u8)
+    }
+
+    pub const fn pop_lsb(&mut self) -> Square {
+        debug_assert!(self.bb != 0);
+
+        let sq = self.lsb();
+        self.bb &= self.bb - 1;
+        sq
+    }
+}
+
+// consts for bitboards
+impl BitBoard {
+    pub const fn bitand_c(self, rhs: Self) -> Self {
+        let bb = self.bb & rhs.bb;
+        BitBoard { bb }
+    }
+
+    pub const fn bitand_assign_c(&mut self, rhs: Self) {
+        self.bb &= rhs.bb
+    }
+
+    pub const fn bitor_c(self, rhs: Self) -> Self {
+        let bb = self.bb | rhs.bb;
+        BitBoard { bb }
+    }
+
+    pub const fn bitor_assign_c(&mut self, rhs: Self) {
+        self.bb |= rhs.bb
+    }
+
+    pub const fn bitxor_c(self, rhs: Self) -> Self {
+        let bb = self.bb ^ rhs.bb;
+        BitBoard { bb }
+    }
+
+    pub const fn bitxor_assign_c(&mut self, rhs: Self) {
+        self.bb ^= rhs.bb
+    }
+
+    pub const fn not_c(self) -> Self {
+        let bb = !self.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::ops::BitAnd for BitBoard {
+    type Output = Self;
+    fn bitand(self, rhs: Self) -> Self::Output {
+        let bb = self.bb & rhs.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::ops::BitAndAssign for BitBoard {
+    fn bitand_assign(&mut self, rhs: Self)  {
+        self.bb &= rhs.bb;
+    }
+}
+
+impl std::ops::BitOr for BitBoard {
+    type Output = Self;
+    fn bitor(self, rhs: Self) -> Self::Output {
+        let bb = self.bb | rhs.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::ops::BitOrAssign for BitBoard {
+    fn bitor_assign(&mut self, rhs: Self) {
+        self.bb |= rhs.bb
+    }
+}
+
+impl std::ops::BitXor for BitBoard {
+    type Output = Self;
+    fn bitxor(self, rhs: Self) -> Self::Output {
+        let bb = self.bb ^ rhs.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::ops::BitXorAssign for BitBoard {
+    fn bitxor_assign(&mut self, rhs: Self) {
+        self.bb ^= rhs.bb
+    }
+}
+
+impl std::ops::Not for BitBoard {
+    type Output = Self;
+    fn not(self) -> Self::Output {
+        let bb = !self.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::ops::Shl for BitBoard {
+    type Output = Self;
+    fn shl(self, rhs: BitBoard) -> Self::Output {
+        let bb = self.bb << rhs.bb;
+        BitBoard {bb}
+    }
+}
+
+impl std::fmt::Display for BitBoard {
+    fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
+        write!(f, "\n")?;
+        for rank in (0..8).rev() {
+            write!(f, "{}| ", rank)?;
+            for file in 0..8 {
+                let bit = (self.bb >> (file + (rank << 3))) & 1;
+                write!(f, "{} ", bit)?;
+            }
+            write!(f, "\n")?;
+        }
+        write!(f, "   ---------------\n")?;
+        write!(f, "   ")?;
+        for c in "abcdefgh".chars() {
+            write!(f, "{} ", c)?;
+        }
+        write!(f, "\n")?;
+        Ok(())
+    }
+}
 

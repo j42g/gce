@@ -7,7 +7,6 @@ use crate::gce::board::normal_board::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
 use crate::gce::eval::eval_consts::*;
-use crate::gce::moves::move_generation::*;
 use crate::gce::moves::move_generator::MoveGenerator;
 
 pub const MATE_SCORE: i32 = 1_000_000;
@@ -86,8 +85,7 @@ impl<'a> Searcher<'a> {
         // 50-move rule
         if self.board.get_fifty_move_rule() >= 100 && curr_depth > 0 {
             // is checkmate
-            let moving_side_king = if self.board.side_to_move() == Color::White {Piece::WKing} else {Piece::BKing};
-            let king_sq = self.board.get_king_sq(moving_side_king);
+            let king_sq = self.board.get_king_sq(self.board.side_to_move());
             if !self.board.is_attacked(king_sq, if self.board.side_to_move() == Color::White {Color::Black} else {Color::White}) { // not in check, hence not checkmate
                 return VariationEval::create(Vec::new(), 0);
             }
@@ -283,11 +281,11 @@ impl<'a> Searcher<'a> {
                 _ => panic!("In castling branch without being a castle, {}, type: {}", cmove.to_string(), cmove.movetype() as u16)
             }
         }
-        let (moving_side_king, attacking_side) = match self.board.side_to_move() {
-            Color::White => (Piece::BKing, Color::White),
-            Color::Black => (Piece::WKing, Color::Black),
+        let (our_side, attacking_side) = match self.board.side_to_move() {
+            Color::White => (Color::Black, Color::White),
+            Color::Black => (Color::White, Color::Black),
         };
-        let king_sq = self.board.get_king_sq(moving_side_king);
+        let king_sq = self.board.get_king_sq(our_side);
         return self.board.is_attacked(king_sq, attacking_side);
     }
 

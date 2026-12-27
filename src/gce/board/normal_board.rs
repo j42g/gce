@@ -2,15 +2,15 @@ use std::cmp::min;
 
 use crate::gce::board::types::*;
 use crate::gce::eval::evaluator::*;
-use crate::gce::moves::move_generation::*;
+use crate::gce::moves::move_generator::{KING_MOVES, KNIGHT_MOVES};
 
 #[derive(Clone)]
 pub(crate) struct Position {
 
-    board: [Piece; 64],            // [sq] -> piece
-    piece_sq: [[Square; 10]; 16],  // [piece][n] -> Square of n-th piece of type piece on board
-    piece_count: [u8; 16],         // [piece as usize] -> count of that piece
-    idx_of_sq: [u8; 64],           // [sq] -> index of board[sq] in piece_sq[piece][_]
+    bb_piecetype: [BitBoard; 7], // [piectype] -> bitboard of all pieces of that type (regardless of color)
+    bb_color: [BitBoard; 2], // [color] ->  all piece of that color
+    board: [Piece; 64], // [square] -> piece on that square
+    piece_count: [u8; 16], // [piece] -> number of that piece
 
     has_turn: Color,
     castling_rights: CastlingRights,
@@ -21,7 +21,7 @@ pub(crate) struct Position {
 
     hash: u64,
     ep_hashed: bool,
-    position_history: Vec<u64>,
+    position_history: Vec<u64>, // contains the hashes of the previous positions.
 
     eval: Eval
 }
@@ -33,12 +33,45 @@ impl Position {
     }
 
     pub fn from_fen(fen: &str) -> Position {
+        let bb_piecetype = [BitBoard::new(0); 7];
+        let bb_color = [BitBoard::new(0); 2];
+        let board = [Piece::NoPiece; 64];
+        let piece_count = [0; 16];
+
+        let has_turn = Color::White;
+        let castling_rights = CastlingRights::NoCastling;
+        let en_passant = Square::None;
+        let fifty_move_rule = 0;
+        let ply = 0;
+        let in_check = false;
+        let hash = 0;
+        let ep_hashed = false;
+        let position_history = Vec::new();
+        let eval = Eval::new();
+
+        let mut position = Position {
+            bb_piecetype,
+            bb_color,
+            board,
+            piece_count,
+            has_turn,
+            castling_rights,
+            en_passant,
+            fifty_move_rule,
+            ply,
+            in_check,
+            hash,
+            ep_hashed,
+            position_history,
+            eval,
+        };
+
         let split_fen: Vec<&str> = fen.split(" ").collect();
-        let mut board: [Piece; 64] = [Piece::NoPiece; 64];
+
         let board_fen: Vec<&str> = split_fen.get(0).unwrap().split("/").collect();
         let mut sub_fen;
         let mut file: usize;
-        let mut hash = 0;
+
         for (rank, i) in board_fen.iter().enumerate() {
             sub_fen = i.chars();
             file = 0;
@@ -46,38 +79,34 @@ impl Position {
                 if "rnbqkpRNBQKP".contains(sub_str){
                     let sq = Square::from_u8((file + (7 - rank) * 8) as u8);
                     let piece = Piece::from_string(sub_str);
-                    board[sq.index()] = piece;
-                    hash ^= zobrist::add_piece(sq, piece);
+                    position.add_piece(piece, sq);
                     file += 1;
                 } else if "12345678".contains(sub_str) {
                     file += sub_str as usize - 48;
                 }
             }
         }
-        let mut piece_sq: [[Square; 10]; 16] = [[Square::NONE; 10]; 16];
-        let mut piece_count: [u8; 16] = [0; 16];
-        let mut idx_of_sq: [u8; 64] = [64; 64];
-        for i in 0..64 {
-            let piece = board[i];
-            if piece != Piece::NoPiece {
-                piece_sq[piece.index()][piece_count[piece.index()] as usize] = Square::from_u8(i as u8);
-                idx_of_sq[i] = piece_count[piece.index()];
-                piece_count[piece.index()] += 1;
-            }
-        }
 
         let has_turn = match *split_fen.get(1).unwrap() {
             "w" => Color::White,
-            "b" => {hash ^= zobrist::side_to_move(); Color::Black},
+            "b" => {position.hash ^= zobrist::side_to_move(); Color::Black},
             _ => panic!("Fehler im FEN!")
         };
+        position.has_turn = has_turn;
         
         let castling_rights = CastlingRights::from_fen_string(split_fen.get(2).unwrap().to_string());
-        hash ^= zobrist::castling(castling_rights);
+        position.castling_rights = castling_rights;
+        position.eval.add_castling(castling_rights);
+        position.hash ^= zobrist::castling(castling_rights);
 
+        /*  Check whether there is an en passant square AND if there is can it be captured. This is important for zobrist hasing, we only wanna hash
+            en passant, if the capture is possible. Because we use this for TT. Assume the same position happens twice, but once with an EP square.
+            If it is non capturable, the same moves are possible, so we do wanna use the stored eval. Also used for threefold repitition.
+            TODO: One should also check whether the capture is a legal move.
+         */
         let mut hashed_ep_last_move = false;
-        let en_passant = if *split_fen.get(3).unwrap() == "-" {
-            Square::NONE
+        let en_passant = if *split_fen.get(3).unwrap() == "-" { 
+            Square::None
         } else {
             let en_passant_sq = Square::from_string(split_fen.get(3).unwrap().to_string());
             let mut should_hash_en_passant = false;
@@ -105,48 +134,20 @@ impl Position {
                 }
             }
             if should_hash_en_passant {
-                hash ^= zobrist::en_passant(en_passant_sq.get_file());
+                position.hash ^= zobrist::en_passant(en_passant_sq.get_file());
             }
             hashed_ep_last_move = should_hash_en_passant;
             en_passant_sq
         };
+        position.ep_hashed = hashed_ep_last_move;
+        position.en_passant = en_passant;
 
-        let fifty_move_rule = split_fen.get(4).unwrap().parse::<u8>().unwrap();
-        let half_move_count = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
-        let in_check = false;
+        position.fifty_move_rule = split_fen.get(4).unwrap().parse::<u8>().unwrap();
+        position.ply = 2 * (split_fen.get(5).unwrap().parse::<u16>().unwrap() - 1) + if has_turn == Color::Black { 1 } else { 0 };
 
-        let position_history = Vec::new();
-
-        let mut eval = Eval::new();
-        for i in 0..64 {
-            let piece = board[i as usize];
-            let sq = Square::from_u8(i);
-            if piece != Piece::NoPiece {
-                eval.add_piece(piece, sq);
-            }
-        }
-        eval.add_castling(castling_rights);
-
-        let mut board = Position {
-            board,
-            has_turn,
-            castling_rights: castling_rights,
-            en_passant,
-            fifty_move_rule,
-            ply: half_move_count,
-            in_check,
-            piece_sq,
-            piece_count,
-            idx_of_sq,
-            hash,
-            ep_hashed: hashed_ep_last_move,
-            position_history,
-            eval
-        };
-        board.update_in_check();
-        board
-
-
+        position.update_in_check();
+        
+        return position;
     }
 
     pub fn do_move(&mut self, cmove: Move) -> UndoMoveInfo { // must be a pseudo legal move
@@ -162,7 +163,7 @@ impl Position {
             self.hash ^= zobrist::en_passant(self.en_passant.get_file());
             self.ep_hashed = false;
         }
-        self.en_passant = Square::NONE;
+        self.en_passant = Square::None;
 
         match move_type {
             MoveType::Normal => {
@@ -302,7 +303,6 @@ impl Position {
             self.hash ^= zobrist::castling(rights_changed);
             self.eval.remove_castling(rights_changed);
         }
-        
 
         self.ply += 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
@@ -369,157 +369,164 @@ impl Position {
         self.eval = undo_move_info.get_eval();
         self.ply -= 1;
         self.has_turn = if self.has_turn == Color::White {Color::Black} else {Color::White};
+        
     }
 
-    pub fn is_attacked(&self, square: Square, attacking_side: Color) -> bool {
+    pub fn is_attacked(&self, sq: Square, attacking_side: Color) -> bool {
         let pawn_left;
         let pawn_right;
-        let king;
         let queen;
         let rook;
         let bishop;
-        let knight;
         let pawn;
         let impossible_pawn_rank;
         match attacking_side {
             Color::White => {
                 pawn_left = Direction::SouthWest;
                 pawn_right = Direction::SouthEast;
-                king = Piece::WKing;
                 queen = Piece::WQueen;
                 rook = Piece::WRook;
                 bishop = Piece::WBishop;
-                knight = Piece::WKnight;
                 pawn = Piece::WPawn;
                 impossible_pawn_rank = Rank::Rank1;
             },
             Color::Black => {
                 pawn_left = Direction::NorthWest;
                 pawn_right = Direction::NorthEast;
-                king = Piece::BKing;
                 queen = Piece::BQueen;
                 rook = Piece::BRook;
                 bishop = Piece::BBishop;
-                knight = Piece::BKnight;
                 pawn = Piece::BPawn;
                 impossible_pawn_rank = Rank::Rank8;
             }
         }
+
         // kings
-        for pos_sq in KING_MOVES[square.index()] {
-            if self.board[pos_sq.index()] == king { return true }
+        if KING_MOVES[sq.index()] & self.get_color_piecetype_pieces(PieceType::King, attacking_side) != BitBoard::ZERO {
+            return true;
         }
 
         // knights
-        for pos_sq in KNIGHT_MOVES[square.index()] {
-            if self.board[pos_sq.index()] == knight { return true }
+        if KNIGHT_MOVES[sq.index()] & self.get_color_piecetype_pieces(PieceType::Knight, attacking_side) != BitBoard::ZERO {
+            return true;
         }
 
         // pawns
-        if square.get_rank() != impossible_pawn_rank {
-            if square.get_file() != File::AFile {
-                if self.board[square.add(pawn_left).index()] == pawn { return true }
+        if sq.get_rank() != impossible_pawn_rank {
+            if sq.get_file() != File::AFile {
+                if self.board[sq.add(pawn_left).index()] == pawn { return true }
             }
-            if square.get_file() != File::HFile {
-                if self.board[square.add(pawn_right).index()] == pawn { return true }
+            if sq.get_file() != File::HFile {
+                if self.board[sq.add(pawn_right).index()] == pawn { return true }
             }
         }
 
         // straights
-        const DIRECTIONS_S_I8: [i8; 4] = [Direction::North as i8, Direction::East as i8, Direction::South as i8, Direction::West as i8];
         let mut curr_pos_i8;
-        for direction in DIRECTIONS_S_I8 {
-            curr_pos_i8 = square.to_i8();
+        for direction in Direction::DIRECTIONS_ROOK {
+            curr_pos_i8 = sq.to_i8();
             loop {
-                if (direction == Direction::North as i8 && curr_pos_i8 > 55)  // edge of board testing
-                    || (direction == Direction::East as i8 && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                    || (direction == Direction::South as i8 && curr_pos_i8 < 8)
-                    || (direction == Direction::West as i8 && curr_pos_i8 & 0x7 == 0) {
+                if (direction == Direction::North && curr_pos_i8 > 55)  // edge of board testing
+                    || (direction == Direction::East && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || (direction == Direction::South && curr_pos_i8 < 8)
+                    || (direction == Direction::West && curr_pos_i8 & 0x7 == 0) {
                     break;
                 } 
-                curr_pos_i8 += direction;
+                curr_pos_i8 += direction as i8;
                 if self.board[curr_pos_i8 as usize] == rook || self.board[curr_pos_i8 as usize] == queen { return true }
                 else if self.board[curr_pos_i8 as usize] != Piece::NoPiece { break }
             }
         }
 
         // diagonals
-        const DIRECTIONS_D_I8: [i8; 4] = [Direction::NorthEast as i8, Direction::SouthEast as i8, Direction::SouthWest as i8, Direction::NorthWest as i8];
         let mut curr_pos_i8;
-        for direction in DIRECTIONS_D_I8 {
-            curr_pos_i8 = square.to_i8();
+        for direction in Direction::DIRECTIONS_BISHOP {
+            curr_pos_i8 = sq.to_i8();
             loop {
-                if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
-                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
-                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
+                if ((direction == Direction::NorthEast  || direction == Direction::NorthWest) && curr_pos_i8 > 55)  // edge of board testing
+                    || ((direction == Direction::NorthEast  || direction == Direction::SouthEast) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || ((direction == Direction::SouthEast  || direction == Direction::SouthWest) && curr_pos_i8 < 8)
+                    || ((direction == Direction::NorthWest  || direction == Direction::SouthWest) && curr_pos_i8 & 0x7 == 0) {
                     break;
                 } 
-                curr_pos_i8 += direction;
+                curr_pos_i8 += direction as i8;
                 if self.board[curr_pos_i8 as usize] == bishop || self.board[curr_pos_i8 as usize] == queen { return true }
                 else if self.board[curr_pos_i8 as usize] != Piece::NoPiece { break }
             }
         }
+        
         false
     }
 
     fn update_in_check(&mut self) { // checks whether color with has_turn is in check
-        self.in_check = if self.has_turn == Color::White {
-            let king_sq = self.piece_sq[Piece::WKing as usize][0];
-            self.is_attacked(king_sq, Color::Black)
-        } else {
-            let king_sq = self.piece_sq[Piece::BKing as usize][0];
-            self.is_attacked(king_sq, Color::White)
-        }
+        let king_sq = self.get_king_sq(self.has_turn);
+        self.in_check = self.is_attacked(king_sq, self.has_turn.flip());
     }
 
     fn add_piece(&mut self, piece: Piece, sq: Square) {
-        self.board[sq.index()] = piece;
-        self.piece_sq[piece.index()][self.piece_count[piece.index()] as usize] = sq;
-        self.idx_of_sq[sq.index()] = self.piece_count[piece.index()];
-        self.piece_count[piece.index()] += 1;
+        let sq_idx = sq.index();
+        let offset = BitBoard::from_sq(sq);
+        let piece_idx = piece.index();
+        let piece_type = piece.piecetype();
+        let piece_color = piece.color();
+        
+        self.bb_piecetype[piece_type.index()] |= offset;
+        self.bb_color[piece_color.index()] |= offset;
+        self.board[sq_idx] = piece;
+        self.piece_count[piece_idx] += 1;
+
         self.hash ^= zobrist::add_piece(sq, piece);
+
         self.eval.add_piece(piece, sq);
         // bishop pair
-        if piece == Piece::WBishop {
-            if self.piece_count[piece.index()] == 2 {
-                self.eval.update_bishop_pair(Color::White, true);
-            }
-        } else if piece == Piece::BBishop {
-            if self.piece_count[piece.index()] == 2 {
-                self.eval.update_bishop_pair(Color::Black, true);
+        if piece_type == PieceType::Bishop {
+            if self.piece_count[piece_idx] == 2 {
+                self.eval.update_bishop_pair(piece_color, true);
             }
         }
     }
 
     fn remove_piece(&mut self, piece: Piece, sq: Square) {
-        self.board[sq.index()] = Piece::NoPiece;
-        self.piece_count[piece.index()] -= 1;
-        let sq_of_piecetype_last_piece = self.piece_sq[piece.index()][self.piece_count[piece.index()] as usize];
-        let index_in_piecetable_of_piecetype_last_piece = self.idx_of_sq[sq.index()];
-        self.piece_sq[piece.index()][index_in_piecetable_of_piecetype_last_piece as usize] = sq_of_piecetype_last_piece;
-        self.idx_of_sq[sq_of_piecetype_last_piece.index()] = index_in_piecetable_of_piecetype_last_piece;
+        let sq_idx = sq.index();
+        let offset = BitBoard::from_sq(sq);
+        let piece_idx = piece.index();
+        let piece_type = piece.piecetype();
+        let piece_color = piece.color();
+
+        self.bb_piecetype[piece_type.index()] ^= offset;
+        self.bb_color[piece_color.index()] ^= offset;
+        self.board[sq_idx] = Piece::NoPiece;
+        self.piece_count[piece_idx] -= 1;
+
         self.hash ^= zobrist::remove_piece(sq, piece);
+
         self.eval.remove_piece(piece, sq);
         // bishop pair
-        if piece == Piece::WBishop {
-            if self.piece_count[piece.index()] == 1 {
-                self.eval.update_bishop_pair(Color::White, false);
-            }
-        } else if piece == Piece::BBishop {
-            if self.piece_count[piece.index()] == 1 {
-                self.eval.update_bishop_pair(Color::Black, false);
+        if piece_type == PieceType::Bishop {
+            if self.piece_count[piece_idx] == 1 {
+                self.eval.update_bishop_pair(piece_color, false);
             }
         }
     }
 
     fn move_piece(&mut self, piece: Piece, from_sq: Square, to_sq: Square) {
-        self.board[to_sq.index()] = piece;
-        self.board[from_sq.index()] = Piece::NoPiece;
-        let index_in_piecetable = self.idx_of_sq[from_sq.index()];
-        self.piece_sq[piece.index()][index_in_piecetable as usize] = to_sq;
-        self.idx_of_sq[to_sq.index()] = index_in_piecetable;
+        let from_sq_idx = from_sq.index();
+        let from_offset = BitBoard::from_sq(from_sq);
+        let to_sq_idx = to_sq.index();
+        let to_offset = BitBoard::from_sq(to_sq);
+        let piecetype_idx = piece.piecetype().index();
+        let piece_color_idx = piece.color().index();
+
+        self.bb_piecetype[piecetype_idx] ^= from_offset;
+        self.bb_color[piece_color_idx] ^= from_offset;
+        self.board[from_sq_idx] = Piece::NoPiece;
+
+        self.bb_piecetype[piecetype_idx] |= to_offset;
+        self.bb_color[piece_color_idx] |= to_offset;
+        self.board[to_sq_idx] = piece;
+
         self.hash ^= zobrist::move_piece(from_sq, to_sq, piece);
+
         self.eval.move_piece(piece, from_sq, to_sq);
     }
     
@@ -540,14 +547,24 @@ impl Position {
         false
     }
 
-    pub fn get_sq_of(&self, piece: Piece) -> &[Square] {
-        let piece_index = piece.index();
-        let count = self.piece_count[piece_index] as usize;
-        &self.piece_sq[piece_index][..count]
+    pub fn get_all_pieces(&self) -> BitBoard {
+        self.bb_color[Color::White.index()] | self.bb_color[Color::Black.index()]
+    }
+    
+    pub fn get_color_pieces(&self, color: Color) -> BitBoard {
+        self.bb_color[color.index()]
+    }
+    
+    pub fn get_piecetype_pieces(&self, piecetype: PieceType) -> BitBoard {
+        self.bb_color[piecetype.index()]
     }
 
-    pub fn get_king_sq(&self, king: Piece) -> Square {
-        self.piece_sq[king.index()][0]
+    pub fn get_color_piecetype_pieces(&self, piecetype: PieceType, color: Color) -> BitBoard {
+        self.bb_piecetype[piecetype.index()] & self.bb_color[color.index()]
+    }
+
+    pub fn get_king_sq(&self, color: Color) -> Square {
+        self.get_color_piecetype_pieces(PieceType::King, color).lsb()
     }
 
     pub fn get_piece_count(&self, piece: Piece) -> u8 {
@@ -636,7 +653,7 @@ impl Position {
         // castling rights
         fen += &CastlingRights::to_fen(self.castling_rights);
         // en passant
-        if self.en_passant == Square::NONE {
+        if self.en_passant == Square::None {
             fen += " -"
         } else {
             fen += " ";
