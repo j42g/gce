@@ -466,7 +466,7 @@ mod tests {
     #[test]
     fn test_knight() {
         let mut position = Position::from_fen("7k/8/2N5/8/8/8/5N2/7K w - - 0 1");
-        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
 
         let mut movegen = MoveGenerator::new();
@@ -481,7 +481,7 @@ mod tests {
     #[test]
     fn test_rook() {
         let mut position = Position::from_fen("7k/3p4/8/3R4/8/8/3P4/7K w - - 0 1");
-        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
 
         let mut movegen = MoveGenerator::new();
@@ -496,7 +496,7 @@ mod tests {
     #[test]
     fn test_bishop() {
         let mut position = Position::from_fen("7k/5p2/8/3B4/8/8/6P1/7K w - - 0 1");
-        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
 
         let mut movegen = MoveGenerator::new();
@@ -518,7 +518,7 @@ mod tests {
         //a.do_move(Move::from_string("g2h1b".to_string()));
         //println!("{}", a.to_fen());
         let mut played_moves: Vec<UndoMoveInfo> = Vec::with_capacity(8);
-        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
         let mut counter = 0;
         let mut rec_counter = 0;
@@ -543,7 +543,7 @@ mod tests {
         //a.do_move(Move::from_string("g2h1b".to_string()));
         //println!("{}", a.to_fen());
         let mut played_moves: Vec<UndoMoveInfo> = Vec::with_capacity(8);
-        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
         let mut counter = 0;
         let mut rec_counter = 0;
@@ -564,7 +564,7 @@ mod tests {
         let mut board = Position::from_fen("r3k2r/p1ppqpb1/1n2pnp1/3PN3/Pp2P3/1PN2Q1p/2PBbPPP/R3K2R b KQkq - 0 2");
 
         let mut played_moves: Vec<UndoMoveInfo> = Vec::with_capacity(8);
-        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index: usize = 0;
         let mut movegen = MoveGenerator::new();
 

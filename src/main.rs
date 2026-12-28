@@ -36,14 +36,14 @@ mod gce {
 fn main() { // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
     //flip();
     //make_ai_data();
-    //eval();
+    // eval();
     uci();
 }
 
 fn eval() {
     // let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
-    let mut board = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
-    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+    let mut board = Position::from_fen("7k/8/8/8/8/8/8/6QK w - - 0 1");
+    let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
     let mut index: usize = 0;
 
     println!("{}", board.get_sided_eval());
@@ -187,11 +187,8 @@ pub fn uci() {
                             fen_str += " "
                         }
                         fen_str += commands.next().unwrap();
-                        //println!("{}", fen_str);
                         board = Position::from_fen(&fen_str);
-                    }
-                    "startpos" => {
-                        board = Position::new();
+
                         if commands.next() == Some("moves") {
                             commands.for_each(|m| {
                                 let cmove = Move::from_string(&mut board, m.to_string());
@@ -199,7 +196,17 @@ pub fn uci() {
                             });
                         }
                     }
-                    _ => panic!("Invalid ")
+                    "startpos" => {
+                        board = Position::new();
+
+                        if commands.next() == Some("moves") {
+                            commands.for_each(|m| {
+                                let cmove = Move::from_string(&mut board, m.to_string());
+                                board.do_move(cmove);
+                            });
+                        }
+                    }
+                    _ => { println!("Unknown command"); }
                 }
             }
             "go" => {
@@ -216,7 +223,7 @@ pub fn uci() {
                     }
                 }
                 let mut index = 0;
-                let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+                let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
                 let mut nboard = board.clone();
 
                 let stop = AtomicBool::new(false);

@@ -5,6 +5,7 @@ use crate::gce::eval::eval_consts::*;
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Eval {
     eval: i32,
+    endgame_weight: f64,
     eval_pawn_structure: i32,
     eval_king_safety: i32,
 
@@ -17,6 +18,7 @@ pub struct Eval {
 impl Eval {
     pub fn new() -> Eval {
         let eval = 0;
+        let endgame_weight = 0f64;
         let eval_pawn_structure = 0;
         let eval_king_safety = 0;
 
@@ -27,6 +29,7 @@ impl Eval {
 
         Eval {
             eval,
+            endgame_weight,
             eval_pawn_structure,
             eval_king_safety,
             pawn_mask,

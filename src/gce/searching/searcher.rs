@@ -19,7 +19,8 @@ pub struct Searcher<'a> {
     searched_nodes: u32,
     stop: Arc<AtomicBool>,
     move_generator: MoveGenerator,
-    best_variation: VariationEval
+    best_variation: VariationEval,
+    transposition_table: TranspoitionTable,
 }
 
 
@@ -30,6 +31,7 @@ impl<'a> Searcher<'a> {
         let searched_nodes = 0;
         let move_generator = MoveGenerator::new();
         let best_variation = VARIATION_EVAL_NONE;
+        let transposition_table = TranspoitionTable::new();
 
         Searcher {
             board,
@@ -39,7 +41,8 @@ impl<'a> Searcher<'a> {
             searched_nodes,
             stop,
             move_generator,
-            best_variation
+            best_variation,
+            transposition_table,
         }
     }
 
@@ -65,17 +68,37 @@ impl<'a> Searcher<'a> {
         return self.best_variation.clone();
     }
 
-    fn search_rec(&mut self, curr_depth: u8, mut alpha: i32, beta: i32) -> VariationEval {
+    fn search_rec(&mut self, curr_depth: u8, mut alpha: i32, mut beta: i32) -> VariationEval {
         if self.searched_nodes & 0xFFFF == 0 && self.stop.load(Ordering::Relaxed){
-            return VariationEval::create(Vec::new(), 0);
+            return VariationEval::new(Vec::new(), 0);
         }
+        // Transposition table hit?
+        let mut tt_move = None;
+        let board_hash = self.board.get_hash();
+        let tt_entry = self.transposition_table[board_hash];
+        let alpha_orig = alpha;
+        let beta_orig = beta;
+        if tt_entry.get_hash() == board_hash {
+            let tt_eval = tt_entry.get_eval();
+            let tt_searched_depth = tt_entry.get_searched_depth();
+            if self.max_depth - curr_depth <= tt_searched_depth { // can be used directly
+                match tt_entry.get_nodetype() {
+                    NodeType::Exact => return VariationEval::new(vec![tt_entry.get_best()], tt_eval),
+                    NodeType::UpperBound => alpha = alpha.max(tt_eval),
+                    NodeType::LowerBound => beta = beta.min(tt_eval),
+                }
+                if alpha >= beta { return VariationEval::new(vec![tt_entry.get_best()], tt_eval) }
+            }
+            tt_move = Some(tt_entry.get_best());
+        }
+
         self.searched_nodes += 1;
         if curr_depth != 0 && self.board.is_draw() {
-            return VariationEval::create(Vec::new(), 0);
+            return VariationEval::new(Vec::new(), 0);
         }
         if self.board.in_check() && curr_depth >= self.max_depth + 10 {
             let eval  = self.board.get_sided_eval();
-            return VariationEval::create(Vec::new(), eval);
+            return VariationEval::new(Vec::new(), eval);
         }
         if curr_depth >= self.max_depth && !self.board.in_check() {
             return self.capture_only(curr_depth, alpha, beta);
@@ -87,28 +110,36 @@ impl<'a> Searcher<'a> {
             // is checkmate
             let king_sq = self.board.get_king_sq(self.board.side_to_move());
             if !self.board.is_attacked(king_sq, if self.board.side_to_move() == Color::White {Color::Black} else {Color::White}) { // not in check, hence not checkmate
-                return VariationEval::create(Vec::new(), 0);
+                return VariationEval::new(Vec::new(), 0);
             }
             self.move_generator.generate_legal_moves(self.board, self.move_list, self.index);
             if start_index == *self.index {
-                return VariationEval::create(Vec::new(), -MATE_SCORE + (curr_depth as i32)); 
+                return VariationEval::new(Vec::new(), -MATE_SCORE + (curr_depth as i32)); 
             } else {
                 *self.index = start_index;
-                return VariationEval::create(Vec::new(), 0);
+                return VariationEval::new(Vec::new(), 0);
             }
         }
         
         let mut legal_move_count = 0;
+        
         let mut best_value = -INF;
         let mut best_variation = VARIATION_EVAL_NONE;
  
-        self.move_generator.generate_all_moves(self.board, self.move_list, self.index);
+        self.move_generator.generate_all_moves(self.board, self.move_list, self.index); 
+
+        // move sorting
+        let first_move = if curr_depth == 0 { // tt move TODO: Do not generate moves, first try the TT move.
+            self.best_variation.get_first_move().or(tt_move)
+        } else {
+            tt_move
+        };
         self.sort_moves(start_index, *self.index);
-        if curr_depth == 0 {
-            if let Some(first_move) = self.best_variation.get_first_move() {
-                self.sort_move_to_first(start_index, *self.index, *first_move);
-            }
+        if let Some(cmove) = first_move {
+            self.sort_move_to_first(start_index, *self.index, cmove);
         }
+
+        // play all moves
         for i in start_index..*self.index {
             let cmove = self.move_list[i];
             let undo_move_info = self.board.do_move(cmove);
@@ -139,6 +170,15 @@ impl<'a> Searcher<'a> {
             
             }
         }
+
+        let nodetype = if best_value <=  alpha_orig {
+            NodeType::UpperBound
+        } else if best_value >= beta_orig {
+            NodeType::LowerBound
+        } else {
+            NodeType::Exact
+        };
+
         *self.index = start_index;
         if legal_move_count == 0 { // no legal moves
             let eval = if self.board.in_check() {
@@ -146,22 +186,23 @@ impl<'a> Searcher<'a> {
             } else {
                 0
             };
-            return VariationEval::create(Vec::new(), eval);
+            return VariationEval::new(Vec::new(), eval);
         }
+        self.transposition_table[board_hash] = TTEntry::new(board_hash, self.max_depth - curr_depth, best_variation.get_first_move().unwrap(), best_variation.get_eval(), nodetype);
         best_variation
     }
 
     fn capture_only(&mut self, curr_depth: u8, mut alpha: i32, beta: i32) -> VariationEval {
         if self.searched_nodes & 0xFFFF == 0 && self.stop.load(Ordering::Relaxed){
-            return VariationEval::create(Vec::new(), 0);
+            return VariationEval::new(Vec::new(), 0);
         }
         self.searched_nodes += 1;
         if curr_depth != 0 && self.board.is_draw() {
-            return VariationEval::create(Vec::new(), 0);
+            return VariationEval::new(Vec::new(), 0);
         }
         if self.board.in_check() && curr_depth >= self.max_depth + 10 {
             let eval  = self.board.get_sided_eval();
-            return VariationEval::create(Vec::new(), eval);
+            return VariationEval::new(Vec::new(), eval);
         }
 
         let start_index = *self.index;
@@ -173,10 +214,10 @@ impl<'a> Searcher<'a> {
         let mut best_variation;
         if in_check { // don't use static eval when in check
             best_value  = -INF;
-            best_variation = VariationEval::create(Vec::new(), best_value);
+            best_variation = VariationEval::new(Vec::new(), best_value);
         } else {
             best_value  = self.board.get_sided_eval();
-            best_variation = VariationEval::create(Vec::new(), best_value);
+            best_variation = VariationEval::new(Vec::new(), best_value);
         }
         if best_value > alpha {
             alpha = best_value;
@@ -227,7 +268,7 @@ impl<'a> Searcher<'a> {
         }
         *self.index = start_index;
         if in_check && legal_move_count == 0 {
-            return VariationEval::create(Vec::new(), -MATE_SCORE + curr_depth as i32);
+            return VariationEval::new(Vec::new(), -MATE_SCORE + curr_depth as i32);
         }
         best_variation
     }

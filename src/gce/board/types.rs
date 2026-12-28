@@ -1,4 +1,4 @@
-use std::{fmt::Formatter, sync::{Arc, atomic::AtomicBool}};
+use std::{fmt::Formatter, process::Output, sync::{Arc, atomic::AtomicBool}};
 
 use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::{move_generator::MoveGenerator}};
 
@@ -431,10 +431,11 @@ impl Square {
 // [2 bits of movetype][2 bits for promotion piece][6bits of from_sq][6 bits of to_sq]
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Move(u16);
-pub const MOVE_NONE: Move = Move(0);
 pub const MOVE_ARRAY_SIZE: usize = 4096;
 
 impl Move {
+
+    pub const NONE: Move = Move(0);
 
     pub const WHITE_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::G1.0 as u16));
     pub const WHITE_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::C1.0 as u16));
@@ -442,7 +443,7 @@ impl Move {
     pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::C8.0 as u16));
 
     pub fn from_string(board: &mut Position, move_string: String) -> Move {
-        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [MOVE_NONE; MOVE_ARRAY_SIZE];
+        let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
         let mut index = 0;
         let mut move_generator = MoveGenerator::new();
         move_generator.generate_legal_moves(board, &mut move_list, &mut index);
@@ -451,7 +452,7 @@ impl Move {
                 return move_list[i];
             }
         }
-        MOVE_NONE
+        Move::NONE
     }
 
     pub fn to_string(self) -> String {
@@ -764,43 +765,37 @@ impl MoveEval {
 }
 
 #[derive(Debug, Clone, PartialEq)]
-pub struct VariationEval(Vec<Move>, i32);
+pub struct VariationEval {
+    variation: Vec<Move>,
+    eval: i32,
+}
 
-pub const VARIATION_EVAL_NONE: VariationEval = VariationEval(Vec::new(), 0);
+pub const VARIATION_EVAL_NONE: VariationEval = VariationEval::new(Vec::new(), 0);
 
 impl VariationEval {
-    pub fn create(cmove: Vec<Move>, eval: i32) -> VariationEval {
-        VariationEval(cmove, eval)
-    }
-
-    pub fn get_cmove(&self) -> &Vec<Move> {
-        &self.0
-    }
-
-    pub fn push_move(&mut self, cmove: Move, eval: i32) {
-        self.0.push(cmove);
-        self.1 = eval;
+    pub const fn new(variation: Vec<Move>, eval: i32) -> VariationEval {
+        VariationEval { variation, eval }
     }
 
     pub fn get_eval(&self) -> i32 {
-        self.1
+        self.eval
     }
 
     pub fn flip(&mut self) {
-        self.1 = -self.1;
+        self.eval = -self.eval;
     }
 
     pub fn prepend_move(&mut self, cmove: Move) {
-        self.0.insert(0, cmove);
+        self.variation.insert(0, cmove);
     }
 
-    pub fn get_first_move(&self) -> Option<&Move> {
-        self.0.first()
+    pub fn get_first_move(&self) -> Option<Move> {
+        self.variation.first().copied()
     }
 
     pub fn to_string(&self) -> String {
-        let mut s = format!("Eval: {}, ", self.1);
-        for cmove in &self.0 {
+        let mut s = format!("Eval: {}, ", self.eval);
+        for cmove in &self.variation {
             s += &cmove.to_string();
             s += " ";
         }
@@ -1072,3 +1067,80 @@ impl std::fmt::Display for BitBoard {
     }
 }
 
+pub const TT_SIZE_MB: usize = 16;
+pub const TT_SIZE: usize = {
+    let entry_size = std::mem::size_of::<TTEntry>();
+    let a = (TT_SIZE_MB * 1024*1024 / entry_size);
+    a.isolate_highest_one()
+};
+pub const TT_MASK: usize = TT_SIZE - 1;
+pub struct TranspoitionTable {
+    table: Vec<TTEntry>
+}
+
+impl TranspoitionTable {
+    pub fn new() -> TranspoitionTable {
+        let table = vec![TTEntry::NONE; TT_SIZE];
+        TranspoitionTable { table }
+    }
+}
+
+impl std::ops::Index<u64> for TranspoitionTable {
+    type Output = TTEntry;
+
+    fn index(&self, hash: u64) -> &Self::Output {
+        &self.table[(hash as usize) & TT_MASK]
+    }
+}
+
+impl std::ops::IndexMut<u64> for TranspoitionTable {
+
+    fn index_mut(&mut self, hash: u64) -> &mut Self::Output {
+        &mut self.table[(hash as usize) & TT_MASK]
+    }
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct TTEntry {
+    hash: u64,
+    searched_depth: u8,
+    best: Move,
+    eval: i32,
+    nodetype: NodeType
+}
+
+impl TTEntry {
+    pub const NONE: TTEntry = TTEntry::new(0, 0, Move::NONE, 0, NodeType::Exact);
+
+    pub const fn new(hash: u64, searched_depth: u8, best: Move, eval: i32, nodetype: NodeType) -> TTEntry {
+        TTEntry { hash, searched_depth, best, eval, nodetype }
+    }
+
+    pub const fn get_hash(self) -> u64 {
+        self.hash
+    }
+
+    pub const fn get_searched_depth(self) -> u8 {
+        self.searched_depth
+    }
+
+    pub const fn get_best(self) -> Move {
+        self.best
+    }
+
+    pub const fn get_eval(self) -> i32 {
+        self.eval
+    }
+
+    pub const fn get_nodetype(self) -> NodeType {
+        self.nodetype
+    }
+}
+
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum NodeType {
+    Exact,
+    UpperBound,
+    LowerBound
+}

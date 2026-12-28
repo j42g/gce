@@ -49,7 +49,7 @@ Time passed since start: 566ms, depth: 6, line: Eval: 16, d2d4 d7d5 g1f3 e7e6 b1
 Time passed since start: 3067ms, depth: 7, line: Eval: 33, d2d4 e7e6 e2e4 d7d5 d1d3 b8c6 g1f3 , nodes: 13126363
 Time passed since start: 34746ms, depth: 8, line: Eval: 14, e2e4 e7e5 g1f3 d7d5 f3e5 d5e4 f1c4 g8h6 , nodes: 116075688
 
-// switched to bitboards (not using any hard trick to speedup, just switched)
+// switched to bitboards (not using any hard trick to speedup, just switched); gce2026_12_27_v1.exe
 Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
 Time passed since start: 0ms, depth: 1, line: Eval: 63, d2d4 , nodes: 43
 Time passed since start: 0ms, depth: 2, line: Eval: 18, d2d4 e7e6 , nodes: 390
@@ -59,3 +59,14 @@ Time passed since start: 73ms, depth: 5, line: Eval: 39, d2d4 e7e6 e2e4 d7d5 b1c
 Time passed since start: 632ms, depth: 6, line: Eval: 16, d2d4 d7d5 b1c3 g8f6 g1f3 e7e6 , nodes: 2448365
 Time passed since start: 5064ms, depth: 7, line: Eval: 39, g1f3 b8c6 d2d4 e7e6 e2e4 d7d5 b1c3 , nodes: 21900812
 Time passed since start: 32517ms, depth: 8, line: Eval: 19, g1f3 d7d5 e2e3 g8f6 f1d3 b8c6 e1g1 e7e5 , nodes: 115952786
+
+// added transposition table; gce2026_12_28_v1.exe
+Time passed since start: 0ms, depth: 0, line: Eval: 40, , nodes: 2
+Time passed since start: 0ms, depth: 1, line: Eval: 63, d2d4 , nodes: 43
+Time passed since start: 0ms, depth: 2, line: Eval: 18, d2d4 e7e6 , nodes: 390
+Time passed since start: 0ms, depth: 3, line: Eval: 41, d2d4 e7e6 e2e4 , nodes: 1430
+Time passed since start: 4ms, depth: 4, line: Eval: 18, d2d4 g8f6 b1c3 e7e6 , nodes: 11403
+Time passed since start: 9ms, depth: 5, line: Eval: 39, d2d4 e7e6 e2e4 d7d5 b1c3 , nodes: 44796
+Time passed since start: 106ms, depth: 6, line: Eval: 16, d2d4 g8f6 b1c3 d7d5 g1f3 e7e6 , nodes: 343457
+Time passed since start: 560ms, depth: 7, line: Eval: 37, g1f3 g8f6 e2e3 b8c6 f1d3 d7d5 b1c3 , nodes: 2412794
+Time passed since start: 17900ms, depth: 8, line: Eval: 19, g1f3 g8f6 e2e3 d7d5 f1d3 b8c6 e1g1 , nodes: 48993922
