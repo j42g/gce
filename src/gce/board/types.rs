@@ -1,6 +1,6 @@
-use std::{fmt::Formatter, process::Output, sync::{Arc, atomic::AtomicBool}};
+use std::{fmt::Formatter, sync::{Arc, atomic::AtomicBool}};
 
-use crate::gce::{board::normal_board::Position, eval::evaluator::Eval, moves::{move_generator::MoveGenerator}};
+use crate::gce::{board::position::Position, eval::evaluator::Evaluator, moves::{move_generator::MoveGenerator}};
 
 // piece encoded as [3 unused bits][1 color bit][3 piecetype bit]
 #[repr(u8)]
@@ -25,10 +25,12 @@ impl Piece {
         Piece::from_u8(((color as u8) << 3) | (piecetype as u8))
     }
 
+    #[inline(always)]
     pub const fn piecetype(self) -> PieceType {
         PieceType::from_u8((self as u8) & 0b111)
     }
     
+    #[inline(always)]
     pub const fn color(self) -> Color {
         Color::from_u8(self as u8 >> 3)
     }
@@ -52,10 +54,12 @@ impl Piece {
         }
     }
 
+    #[inline(always)]
     pub const fn index(self) -> usize {
         self as usize
     }
 
+    #[inline(always)]
     pub const fn from_u8(piece: u8) -> Piece {
         match piece {
             0 => Piece::NoPiece,
@@ -466,34 +470,42 @@ impl Move {
         move_string
     }
 
+    #[inline(always)]
     pub fn make_move(from_sq: Square, to_sq: Square) -> Move {
         Move( ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
+    #[inline(always)]
     pub fn make_move_promotion(from_sq: Square, to_sq: Square, piecetype: PieceType) -> Move {
         Move( (MoveType::Promotion as u16) | ((piecetype as u16 - 2) << 12) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
+    #[inline(always)]
     pub fn make_move_enpassant(from_sq: Square, to_sq: Square) -> Move {
         Move( (MoveType::EnPassant as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
+    #[inline(always)]
     pub fn make_move_castling(from_sq: Square, to_sq: Square) -> Move {
         Move( (MoveType::Castling as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
     }
 
+    #[inline(always)]
     pub fn get_promotion_piece(self) -> PieceType {
         PieceType::from_u8((((self.0 >> 12) & 0b11) + 2) as u8)
     }
 
+    #[inline(always)]
     pub fn from_sq(self) -> Square {
         Square(((self.0 >> 6) & 0x3F) as u8 )
     }
 
+    #[inline(always)]
     pub fn to_sq(self) -> Square {
         Square((self.0 & 0x3F) as u8)
     }
 
+    #[inline(always)]
     pub fn movetype(self) -> MoveType {
         MoveType::from_u16(self.0 & (3 << 14))
     }
@@ -515,6 +527,8 @@ pub const ENPASSANT:    u16 = 2 << 14;
 pub const CASTLING:     u16 = 3 << 14;
 
 impl MoveType {
+
+    #[inline(always)]
     pub fn from_u16(movetype: u16) -> MoveType {
         match movetype {
             NORMAL => MoveType::Normal,
@@ -707,10 +721,10 @@ impl CastlingRights {
 
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool, Eval);
+pub struct UndoMoveInfo(CastlingRights, Square, Move, Piece, u8, bool, bool, Evaluator);
 
 impl UndoMoveInfo {
-    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool, hashed_ep: bool, eval: Eval) -> UndoMoveInfo {
+    pub fn create(castling_rights_before: CastlingRights, enpassant_before: Square, cmove: Move, captured_piece: Piece, fifty_move_rule: u8, in_check: bool, hashed_ep: bool, eval: Evaluator) -> UndoMoveInfo {
         UndoMoveInfo(castling_rights_before, enpassant_before, cmove, captured_piece, fifty_move_rule, in_check, hashed_ep, eval)
     }
 
@@ -742,7 +756,7 @@ impl UndoMoveInfo {
         self.6
     }
 
-    pub fn get_eval(self) -> Eval {
+    pub fn get_eval(self) -> Evaluator {
         self.7
     }
 }
@@ -938,7 +952,7 @@ impl BitBoard {
         BitBoard::new(1 << sq.to_u8())
     }
 
-    pub const fn lsb(&self) -> Square {
+    pub const fn lsb(self) -> Square {
         debug_assert!(self.bb != 0);
 
         Square::from_u8(self.bb.trailing_zeros() as u8)
@@ -950,6 +964,10 @@ impl BitBoard {
         let sq = self.lsb();
         self.bb &= self.bb - 1;
         sq
+    }
+
+    pub const fn count_ones(self) -> u32 {
+        self.bb.count_ones()
     }
 }
 
@@ -984,6 +1002,26 @@ impl BitBoard {
 
     pub const fn not_c(self) -> Self {
         let bb = !self.bb;
+        BitBoard {bb}
+    }
+
+    pub const fn shl_c(self, rhs: usize) -> Self {
+        let bb = self.bb << rhs;
+        BitBoard {bb}
+    }
+
+    pub const fn shr_c(self, rhs: usize) -> Self {
+        let bb = self.bb >> rhs;
+        BitBoard {bb}
+    }
+
+    pub const fn unbounded_shl_c(self, rhs: usize) -> Self {
+        let bb = self.bb.unbounded_shl(rhs as u32);
+        BitBoard {bb}
+    }
+
+    pub const fn unbounded_shr_c(self, rhs: usize) -> Self {
+        let bb = self.bb.unbounded_shr(rhs as u32);
         BitBoard {bb}
     }
 }
@@ -1046,6 +1084,14 @@ impl std::ops::Shl for BitBoard {
     }
 }
 
+impl std::ops::Shr for BitBoard {
+    type Output = Self;
+    fn shr(self, rhs: BitBoard) -> Self::Output {
+        let bb = self.bb >> rhs.bb;
+        BitBoard {bb}
+    }
+}
+
 impl std::fmt::Display for BitBoard {
     fn fmt(&self, f: &mut Formatter<'_>) -> std::fmt::Result {
         write!(f, "\n")?;
@@ -1074,18 +1120,18 @@ pub const TT_SIZE: usize = {
     a.isolate_highest_one()
 };
 pub const TT_MASK: usize = TT_SIZE - 1;
-pub struct TranspoitionTable {
+pub struct TranspositionTable {
     table: Vec<TTEntry>
 }
 
-impl TranspoitionTable {
-    pub fn new() -> TranspoitionTable {
+impl TranspositionTable {
+    pub fn new() -> TranspositionTable {
         let table = vec![TTEntry::NONE; TT_SIZE];
-        TranspoitionTable { table }
+        TranspositionTable { table }
     }
 }
 
-impl std::ops::Index<u64> for TranspoitionTable {
+impl std::ops::Index<u64> for TranspositionTable {
     type Output = TTEntry;
 
     fn index(&self, hash: u64) -> &Self::Output {
@@ -1093,7 +1139,7 @@ impl std::ops::Index<u64> for TranspoitionTable {
     }
 }
 
-impl std::ops::IndexMut<u64> for TranspoitionTable {
+impl std::ops::IndexMut<u64> for TranspositionTable {
 
     fn index_mut(&mut self, hash: u64) -> &mut Self::Output {
         &mut self.table[(hash as usize) & TT_MASK]
@@ -1143,4 +1189,35 @@ pub enum NodeType {
     Exact,
     UpperBound,
     LowerBound
+}
+
+#[derive(Debug)]
+pub struct History {
+    history: [[[i16; 64]; 64]; 2],
+}
+
+impl History {
+
+    pub const MAX: i16 = 16_384;
+    pub const MIN: i16 = -History::MAX;
+
+    pub fn new() -> History {
+        let history = [[[0; 64]; 64]; 2];
+        History { history }
+    }
+
+    #[inline(always)]
+    pub fn update(&mut self, color: Color, from_sq: Square, to_sq: Square, bonus: i16) {
+        let clamped_bonus = bonus.clamp(History::MIN, History::MAX);
+        let color_idx = color.index();
+        let from_idx = from_sq.index();
+        let to_idx = to_sq.index();
+
+        self.history[color_idx][from_idx][to_idx] += clamped_bonus - (self.history[color_idx][from_idx][to_idx]  * clamped_bonus.abs()) / History::MAX;
+    }
+
+    #[inline(always)]
+    pub fn get(&self, color: Color, from_sq: Square, to_sq: Square) -> i16 {
+        self.history[color.index()][from_sq.index()][to_sq.index()]
+    }
 }

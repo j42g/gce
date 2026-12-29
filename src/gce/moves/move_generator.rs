@@ -1,4 +1,4 @@
-use crate::gce::board::normal_board::*;
+use crate::gce::board::position::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
 
@@ -89,6 +89,46 @@ pub(crate) static ROOK_MASKS: [BitBoard; 64] = {
     }
     bbs
 };
+
+pub(crate) static BISHOP_MASKS: [BitBoard; 64] = {
+    let mut bbs = [BitBoard::ZERO; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        let mut j = 0;
+        while j < 4 {
+            let direction = Direction::DIRECTIONS_BISHOP[j] as i8;
+            let mut curr_pos_i8 = i as i8;
+            bbs[i].bitor_assign_c(BitBoard::from_sq(Square::from_i8(curr_pos_i8)));
+            loop {
+                if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
+                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
+                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
+                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
+                    break;
+                } 
+                curr_pos_i8 += direction as i8;
+                let dest_sq = Square::from_i8(curr_pos_i8);
+                bbs[i].bitor_assign_c(BitBoard::from_sq(dest_sq));
+            }
+            j += 1;
+        }
+        i += 1;
+    }
+    bbs
+};
+
+pub(crate) static QUEEN_MASKS: [BitBoard; 64] = {
+    let mut bbs = [BitBoard::ZERO; 64];
+
+    let mut i = 0;
+    while i < 64 {
+        bbs[i] = ROOK_MASKS[i].bitor_c(BISHOP_MASKS[i]);
+        i += 1;
+    }
+    bbs
+};
+
 pub struct MoveGenerator {
 }
 
@@ -509,6 +549,71 @@ mod tests {
     }
 
     #[test]
+    fn perft_startpos_depth_6() {
+        let mut a = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
+
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        let mut counter = 0;
+        let mut rec_counter = 0;
+        let mut data = Vec::new();
+        let mut movegen = MoveGenerator::new();
+        play_all_possible_to_depth(0, 6, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data, &mut movegen);
+
+        assert_eq!(counter, 119060324);
+    }
+
+    #[test]
+    fn perft_complicated_1_depth_5() {
+        let mut a = Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1");
+
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        let mut counter = 0;
+        let mut rec_counter = 0;
+        let mut data = Vec::new();
+        let mut movegen = MoveGenerator::new();
+        play_all_possible_to_depth(0, 5, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data, &mut movegen);
+
+        assert_eq!(counter, 193690690);
+    }
+    
+    #[test]
+    fn perft_endgame_1_depth_7() {
+        let mut a = Position::from_fen("8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1");
+
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        let mut counter = 0;
+        let mut rec_counter = 0;
+        let mut data = Vec::new();
+        let mut movegen = MoveGenerator::new();
+        play_all_possible_to_depth(0, 7, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data, &mut movegen);
+
+        assert_eq!(counter, 178633661);
+    }
+
+    #[test]
+    fn perft_endgame_2_depth_5() {
+        let mut a = Position::from_fen("1k6/1b6/8/8/7R/8/8/4K2R b K - 0 1");
+
+        let mut movelist: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
+        let mut index: usize = 0;
+        let mut counter = 0;
+        let mut rec_counter = 0;
+        let mut data = Vec::new();
+        let mut movegen = MoveGenerator::new();
+        play_all_possible_to_depth(0, 5, &mut counter, &mut rec_counter, &mut a, &mut movelist, &mut index, &mut data, &mut movegen);
+
+        data.sort();
+        for i in data {
+            println!("{}, {}", i.0, i.1);
+        }
+
+        assert_eq!(counter, 1063513);
+    }
+
+    #[test]
     fn test_complicated_depth_4() { // r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1
         let mut a = Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1");
         // a.do_move(Move::from_string("a1b1".to_string()));
@@ -533,6 +638,7 @@ mod tests {
         assert_eq!(counter, 4387586);  // max_depth = 4
         // assert_eq!(counter, 183872225); // max_depth = 5
     }
+
     #[test]
     fn test_complicated_depth_5() { // r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1
         let mut a = Position::from_fen("r3k2r/p1ppqpb1/bn2pnp1/3PN3/Pp2P3/2N2Q1p/1PPBBPPP/R3K2R b KQkq a3 0 1");

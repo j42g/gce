@@ -3,7 +3,7 @@ use std::sync::atomic::AtomicBool;
 use std::sync::atomic::Ordering;
 use std::time::SystemTime;
 
-use crate::gce::board::normal_board::*;
+use crate::gce::board::position::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
 use crate::gce::eval::eval_consts::*;
@@ -20,7 +20,8 @@ pub struct Searcher<'a> {
     stop: Arc<AtomicBool>,
     move_generator: MoveGenerator,
     best_variation: VariationEval,
-    transposition_table: TranspoitionTable,
+    transposition_table: TranspositionTable,
+    history: History
 }
 
 
@@ -31,7 +32,8 @@ impl<'a> Searcher<'a> {
         let searched_nodes = 0;
         let move_generator = MoveGenerator::new();
         let best_variation = VARIATION_EVAL_NONE;
-        let transposition_table = TranspoitionTable::new();
+        let transposition_table = TranspositionTable::new();
+        let history = History::new();
 
         Searcher {
             board,
@@ -43,6 +45,7 @@ impl<'a> Searcher<'a> {
             move_generator,
             best_variation,
             transposition_table,
+            history,
         }
     }
 
@@ -84,8 +87,8 @@ impl<'a> Searcher<'a> {
             if self.max_depth - curr_depth <= tt_searched_depth { // can be used directly
                 match tt_entry.get_nodetype() {
                     NodeType::Exact => return VariationEval::new(vec![tt_entry.get_best()], tt_eval),
-                    NodeType::UpperBound => alpha = alpha.max(tt_eval),
-                    NodeType::LowerBound => beta = beta.min(tt_eval),
+                    NodeType::UpperBound => beta = beta.min(tt_eval),
+                    NodeType::LowerBound => alpha = alpha.max(tt_eval),
                 }
                 if alpha >= beta { return VariationEval::new(vec![tt_entry.get_best()], tt_eval) }
             }
@@ -164,6 +167,18 @@ impl<'a> Searcher<'a> {
                 if best_value > alpha {
                     alpha = best_value;
                     if alpha >= beta {
+                        // update history
+                        let color = self.board.side_to_move().flip(); // move is for the other color
+                        let remaining_depth = (self.max_depth - curr_depth) as i16;
+                        let bonus = remaining_depth*remaining_depth;
+
+                         // bonus to good
+                        self.history.update(self.board.side_to_move(), cmove.from_sq(), cmove.to_sq(), bonus);
+                        // penality to bad
+                        for j in start_index..i {
+                            let dmove = self.move_list[j];
+                            self.history.update(color, dmove.from_sq(), dmove.to_sq(), -bonus);
+                        }
                         break;
                     }
                 }
@@ -188,7 +203,8 @@ impl<'a> Searcher<'a> {
             };
             return VariationEval::new(Vec::new(), eval);
         }
-        self.transposition_table[board_hash] = TTEntry::new(board_hash, self.max_depth - curr_depth, best_variation.get_first_move().unwrap(), best_variation.get_eval(), nodetype);
+        let searched_depth = self.max_depth - curr_depth;
+        if tt_entry.get_searched_depth() < searched_depth { self.transposition_table[board_hash] = TTEntry::new(board_hash, searched_depth, best_variation.get_first_move().unwrap(), best_variation.get_eval(), nodetype); }
         best_variation
     }
 
@@ -275,15 +291,23 @@ impl<'a> Searcher<'a> {
 
     fn sort_moves(&mut self, start_index: usize, end_index: usize) {
         let board = &*self.board;
-        self.move_list[start_index..end_index].sort_unstable_by_key(|m| Searcher::grade_move(board, *m));
+        self.move_list[start_index..end_index]
+        .sort_unstable_by_key(|m| {
+            std::cmp::Reverse(Searcher::grade_move(&self.history, board, *m))
+        });
     }
 
-    fn grade_move(board: &Position, cmove: Move) -> i32 {
-        let captured = board.at_sq(cmove.to_sq());
-        let capturer = board.at_sq(cmove.from_sq());
-        return PIECE_EVAL_UNBAISED[capturer as usize] - (PIECE_EVAL_UNBAISED[captured as usize] << 4);
+    fn grade_move(history: &History, board: &Position, cmove: Move) -> i32 {
+        let from_sq = cmove.from_sq();
+        let to_sq = cmove.to_sq();
+        let captured = board.at_sq(to_sq);
+        let capturer = board.at_sq(from_sq);
+        if captured != Piece::NoPiece {
+            (PIECE_EVAL_UNBAISED[captured as usize] << 4) - PIECE_EVAL_UNBAISED[capturer as usize]
+        } else {
+            history.get(board.side_to_move(), from_sq, to_sq) as i32
+        }
     }
-
 
     fn sort_move_to_first(&mut self, start_index: usize, end_index: usize, cmove: Move) {
         let top_move = self.move_list[start_index];

@@ -4,7 +4,7 @@ pub const ISOLATED_PAWN_PENALITY: i32 = -30;
 pub const DOUBLE_PAWN_PENALITY: i32 = -40;
 pub const TRIPLED_PAWN_PENALITY: i32 = -80;
 pub const PASSED_PAWN_BONUS: i32 = 100;
-pub const PAWN_INFRONT_OF_KING: i32 = 20;
+pub const PAWN_AROUND_KING: i32 = 20;
 
 pub const PIECE_EVAL: [i32; 16] = [0, 100, 325, 325, 500, 975, 2000, 0, 0, -100, -325, -325, -500, -975, -2000, 0];
 pub const PIECE_EVAL_UNBAISED: [i32; 16] = [0, 100, 325, 325, 500, 975, 2000, 0, 0, 100, 325, 325, 500, 975, 2000, 0];  // king is 2k on purpose

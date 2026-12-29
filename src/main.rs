@@ -11,12 +11,12 @@ use std::thread;
 use std::time::Duration;
 
 use crate::gce::board::types::*;
-use crate::gce::board::normal_board::*;
+use crate::gce::board::position::*;
 use crate::gce::searching::searcher::Searcher;
 
 mod gce {
     pub(crate) mod board {
-        pub(crate) mod normal_board;
+        pub(crate) mod position;
         pub(crate) mod types;
     }
     pub(crate) mod moves{
@@ -36,13 +36,13 @@ mod gce {
 fn main() { // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
     //flip();
     //make_ai_data();
-    // eval();
+    //eval();
     uci();
 }
 
 fn eval() {
     // let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34");
-    let mut board = Position::from_fen("7k/8/8/8/8/8/8/6QK w - - 0 1");
+    let mut board = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1");
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
     let mut index: usize = 0;
 
