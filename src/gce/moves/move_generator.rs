@@ -1,202 +1,8 @@
 use crate::gce::board::position::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
+use crate::gce::moves::attacks::*;
 
-pub(crate) static KNIGHT_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let offsets = [ (2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (-1, 2), (1, -2), (-1, -2) ];
-
-    let mut sq_idx = 0;
-    while sq_idx < 64 {
-        let orig_sq = Square::from_u8(sq_idx);
-        let mut offset_idx = 0;
-        while offset_idx < 8 {
-            let dir= offsets[offset_idx];
-
-            let n_file = dir.0 + orig_sq.get_file() as i8;
-            let n_rank = dir.1 + orig_sq.get_rank() as i8;
-
-            if 0 <= n_file && n_file < 8 && 0 <= n_rank && n_rank < 8  {
-                bbs[sq_idx as usize].bitor_assign_c(BitBoard::from_sq(Square::from_i8(n_file + (n_rank << 3))));
-            }
-            offset_idx += 1;
-        }
-        sq_idx += 1;
-    }
-    bbs
-};
-
-pub(crate) static KING_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        let orig_sq = Square::from_u8(i);
-        let mut x = -1;
-        while x <= 1 {
-            let mut y = -1;
-            while y <= 1 {
-                let n_file = x + orig_sq.get_file() as i8;
-                let n_rank = y + orig_sq.get_rank() as i8;
-                if 0 <= n_file && n_file < 8 && 0 <= n_rank && n_rank < 8  {
-                    bbs[i as usize].bitor_assign_c(BitBoard::from_sq(Square::from_i8(n_file + (n_rank << 3))));
-                }
-                y += 1;
-            }
-            x += 1;
-        }
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static FILE_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let initial = 0x0101010101010101;
-
-    let mut rank = 0;
-    while rank < 8 {
-        let mut file = 0;
-        while file < 8 {
-            bbs[file + (rank << 3)] = BitBoard::new(initial << file);
-            file += 1;
-        }
-        rank += 1;
-    }
-
-    bbs
-};
-
-pub(crate) static RANK_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let initial = 0xff;
-
-    let mut rank = 0;
-    while rank < 8 {
-        let mut file = 0;
-        while file < 8 {
-            bbs[file + (rank << 3)] = BitBoard::new(initial << (rank << 3));
-            file += 1;
-        }
-        rank += 1;
-    }
-    bbs
-};
-
-pub(crate) static MAIN_DIAGONAL_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let initial = 0x8040201008040201u64; // diagonal from A1 to H8
-
-    let mut rank = 0;
-    while rank < 8 {
-        let mut file = 0;
-        while file < 8 {
-
-            let offset = (rank as i8) - (file as i8);
-
-            if offset >= 0 {
-                bbs[file + (rank << 3)] = BitBoard::new(initial << (offset << 3));
-            } else {
-                bbs[file + (rank << 3)] = BitBoard::new(initial >> (offset.abs() << 3));
-            }
-
-            file += 1;
-        }
-        rank += 1;
-    }
-
-    bbs
-};
-
-pub(crate) static COUNTER_DIAGONAL_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let initial = 0x102040810204080u64; // diagonal from A8 to H1
-
-    let mut rank = 0;
-    while rank < 8 {
-        let mut file = 0;
-        while file < 8 {
-
-            let offset = (rank as i8) + (file as i8) - 7;
-
-            if offset >= 0 {
-                bbs[file + (rank << 3)] = BitBoard::new(initial << (offset << 3));
-            } else {
-                bbs[file + (rank << 3)] = BitBoard::new(initial >> (offset.abs() << 3));
-            }
-
-            file += 1;
-        }
-        rank += 1;
-    }
-
-    bbs
-};
-
-pub(crate) static ROOK_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        bbs[i] = FILE_MASKS[i].bitor_c(RANK_MASKS[i]);
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static BISHOP_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        bbs[i].bitor_assign_c(MAIN_DIAGONAL_MASKS[i]);
-        bbs[i].bitor_assign_c(COUNTER_DIAGONAL_MASKS[i]);
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static QUEEN_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        bbs[i] = ROOK_MASKS[i].bitor_c(BISHOP_MASKS[i]);
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static RANK_ATTACKS: [[BitBoard; 64]; 8] = { // [file][blockers] // where blocker is 01111110 within a rank
-    let mut bbs = [[BitBoard::ZERO; 64]; 8];
-
-    let mut file = 0;
-    while file < 8 {
-        let mut blockers_idx = 0;
-        while blockers_idx < 64 {
-            let slider = BitBoard::ONE.shl_c(file);
-
-            let blockers = BitBoard::new(((blockers_idx as u64) << 1));
-
-            let attacks = (blockers.wrapping_sub(slider.shl_c(1)))
-                                    .bitxor_c(
-                                        blockers.reverse_bits()
-                                            .wrapping_sub(slider.reverse_bits().shl_c(1))
-                                            .reverse_bits()
-                                    );
-            bbs[file][blockers_idx] =  attacks.bitand_c(RANK_MASKS[0]);
-            blockers_idx += 1;
-        }
-        file += 1;
-    }
-
-    bbs
-};
 
 pub struct MoveGenerator {
 }
@@ -204,9 +10,7 @@ pub struct MoveGenerator {
 impl MoveGenerator {
 
     pub fn new() -> MoveGenerator {
-
-        MoveGenerator{
-        }
+        MoveGenerator { }
     }
 
     // generate all moves from from_sq to set bits in to_bb
@@ -392,92 +196,62 @@ impl MoveGenerator {
     }
 
     #[inline(always)]
-    fn hyperbola(&mut self, slider: BitBoard, mut blockers: BitBoard, relevant_sqs: BitBoard) -> BitBoard { // NOT allowed for rook rank attacks. blockers must include the slider itself. 
-        blockers = blockers & relevant_sqs;
-
-        // blockers ^ (blockers - 2(slider)) ^ blockers ^ (blockers.rev() - 2(slider.rev())).rev() = (blockers - 2(slider)) ^ (blockers.rev() - 2(slider.rev())).rev()
-        let attacks = (blockers.wrapping_sub(slider << BitBoard::ONE)) ^ (blockers.swap_bytes().wrapping_sub(slider.swap_bytes() << BitBoard::ONE)).swap_bytes(); 
-
-        attacks & relevant_sqs
-    }
-
-    #[inline(always)]
-    fn generate_rook_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    fn generate_rook_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut rooks = board.get_color_piecetype_pieces(PieceType::Rook, side_to_move);
         let blockers = board.get_all_pieces();
 
         while rooks != BitBoard::ZERO {
-            let from_sq_bb = rooks.pop_lsb_bb();
-            let from_sq = from_sq_bb.lsb();
-            let mut to_bb = BitBoard::ZERO;
+            let from_sq = rooks.pop_lsb();
 
-            to_bb |= self.hyperbola(from_sq_bb, blockers, FILE_MASKS[from_sq.index()]);
+            let to_bb = rook_attacks(from_sq, blockers) & targets;
 
-            let shift = BitBoard::new((from_sq.to_u8() & 0b111000) as u64);
-            let blockers6 = ((blockers >> shift) & BitBoard::new(0x7e)) >> BitBoard::ONE;
-            to_bb |= RANK_ATTACKS[from_sq.get_file().index()][blockers6.get_bb() as usize] << shift;
-
-            to_bb &= !board.get_color_pieces(side_to_move);
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
     }
 
-    #[inline(always)]
-    fn generate_bishop_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    #[inline(never)]
+    fn generate_bishop_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut bishops = board.get_color_piecetype_pieces(PieceType::Bishop, side_to_move);
         let blockers = board.get_all_pieces();
 
         while bishops != BitBoard::ZERO {
-            let from_sq_bb = bishops.pop_lsb_bb();
-            let from_sq = from_sq_bb.lsb();
-            let mut to_bb = BitBoard::ZERO;
+            let from_sq = bishops.pop_lsb();
 
-            to_bb |= self.hyperbola(from_sq_bb, blockers, MAIN_DIAGONAL_MASKS[from_sq.index()]);
-            to_bb |= self.hyperbola(from_sq_bb, blockers, COUNTER_DIAGONAL_MASKS[from_sq.index()]);
+            let to_bb = bishop_attacks(from_sq, blockers) & targets;
 
-            to_bb &= !board.get_color_pieces(side_to_move);
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
     }
 
     #[inline(always)]
-    fn generate_queen_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    fn generate_queen_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut queens = board.get_color_piecetype_pieces(PieceType::Queen, side_to_move);
         let blockers = board.get_all_pieces();
 
         while queens != BitBoard::ZERO {
-            let from_sq_bb = queens.pop_lsb_bb();
-            let from_sq = from_sq_bb.lsb();
-            let mut to_bb = BitBoard::ZERO;
+            let from_sq = queens.pop_lsb();
 
-            to_bb |= self.hyperbola(from_sq_bb, blockers, FILE_MASKS[from_sq.index()]);
-            to_bb |= self.hyperbola(from_sq_bb, blockers, MAIN_DIAGONAL_MASKS[from_sq.index()]);
-            to_bb |= self.hyperbola(from_sq_bb, blockers, COUNTER_DIAGONAL_MASKS[from_sq.index()]);
+            let to_bb = queen_attacks(from_sq, blockers) & targets;
 
-            let shift = BitBoard::new((from_sq.to_u8() & 0b111000) as u64);
-            let blockers6 = ((blockers >> shift) & BitBoard::new(0x7e)) >> BitBoard::ONE;
-            to_bb |= RANK_ATTACKS[from_sq.get_file().index()][blockers6.get_bb() as usize] << shift;
-
-            to_bb &= !board.get_color_pieces(side_to_move);
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
         
     }
 
-    pub fn generate_all_moves(&mut self, board: &Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    pub fn generate_all_moves(&mut self, board: &Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let side_to_move = board.side_to_move();
         self.generate_pawn_moves(board, side_to_move, move_list, index);
         self.generate_knight_moves(board, side_to_move, move_list, index);
-        self.generate_bishop_moves(board, side_to_move, move_list, index);
-        self.generate_rook_moves(board, side_to_move, move_list, index);
-        self.generate_queen_moves(board, side_to_move, move_list, index);
+        self.generate_bishop_moves(board, side_to_move, move_list, index, targets);
+        self.generate_rook_moves(board, side_to_move, move_list, index, targets);
+        self.generate_queen_moves(board, side_to_move, move_list, index, targets);
         self.generate_king_moves(board, side_to_move, move_list, index);
         self.generate_castling_moves(board, side_to_move, move_list, index);
     }
 
     pub fn generate_legal_moves(&mut self, board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
         let start_index = *index;
-        self.generate_all_moves(board, move_list, index);
+        self.generate_all_moves(board, move_list, index, !board.get_color_pieces(board.side_to_move()));
         let mut write_index = start_index;
         let mut undo_move_info;
         for read_index in start_index..*index {
@@ -579,7 +353,9 @@ mod tests {
 
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_rook_moves(&mut position, Color::White, &mut move_list, &mut index);
+        let targets = !position.get_color_pieces(position.side_to_move());
+
+        movegen.generate_rook_moves(&mut position, Color::White, &mut move_list, &mut index, targets);
         /*for i in 0..index {
             println!("Move {}: {}", i, move_list[i].to_string());
         }*/
@@ -594,7 +370,9 @@ mod tests {
 
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_bishop_moves(&mut position, Color::White, &mut move_list, &mut index);
+        let targets = !position.get_color_pieces(position.side_to_move());
+
+        movegen.generate_bishop_moves(&mut position, Color::White, &mut move_list, &mut index, targets);
         /*for i in 0..index {
             println!("Move {}: {}", i, move_list[i].to_string());
         }*/
@@ -727,7 +505,9 @@ mod tests {
         let mut index: usize = 0;
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_queen_moves(&mut board, Color::Black, &mut move_list, &mut index);
+        let targets = !board.get_color_pieces(board.side_to_move());
+
+        movegen.generate_queen_moves(&mut board, Color::Black, &mut move_list, &mut index, targets);
 
     }
 

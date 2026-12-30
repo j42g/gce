@@ -1,10 +1,8 @@
-
-use std::ops::Shl;
-
 use crate::gce::board::types::*;
 use crate::gce::eval::eval_consts::*;
 use crate::gce::board::position::*;
 use crate::gce::moves::move_generator::*;
+use crate::gce::moves::attacks::*;
 
 pub const AFFECTED_FILE_PAWN_MASK: [BitBoard; 8] = {
     let mut bbs = [BitBoard::ZERO; 8];

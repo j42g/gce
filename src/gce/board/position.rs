@@ -2,7 +2,7 @@ use std::cmp::min;
 
 use crate::gce::board::types::*;
 use crate::gce::eval::evaluator::*;
-use crate::gce::moves::move_generator::{BISHOP_MASKS, KING_MASKS, KNIGHT_MASKS, ROOK_MASKS};
+use crate::gce::moves::attacks::{BISHOP_ATTACK_MASKS, KING_MASKS, KNIGHT_MASKS, ROOK_ATTACK_MASKS};
 
 
 #[derive(Clone)]
@@ -486,7 +486,7 @@ impl Position {
         // straights
         // lazy check first
         let straight_attackers = self.get_color_piecetype_pieces(PieceType::Rook, attacking_side) | self.get_color_piecetype_pieces(PieceType::Queen, attacking_side);
-        if straight_attackers & ROOK_MASKS[sq.index()] != BitBoard::ZERO {
+        if straight_attackers & ROOK_ATTACK_MASKS[sq.index()] != BitBoard::ZERO {
             let mut curr_pos_i8;
             for direction in Direction::DIRECTIONS_ROOK {
                 curr_pos_i8 = sq.to_i8();
@@ -509,7 +509,7 @@ impl Position {
         // diagonals
         // lazy check first
         let diagonal_attackers = self.get_color_piecetype_pieces(PieceType::Bishop, attacking_side) | self.get_color_piecetype_pieces(PieceType::Queen, attacking_side);
-        if diagonal_attackers & BISHOP_MASKS[sq.index()] != BitBoard::ZERO {
+        if diagonal_attackers & BISHOP_ATTACK_MASKS[sq.index()] != BitBoard::ZERO {
             let mut curr_pos_i8;
             for direction in Direction::DIRECTIONS_BISHOP {
                 curr_pos_i8 = sq.to_i8();
