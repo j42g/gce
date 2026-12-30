@@ -141,8 +141,8 @@ impl Evaluator {
         self.eval -= self.eval_king_safety;
         self.eval_king_safety = 0;
 
-        let pawns_around_white_king = (KING_MOVES[board.get_king_sq(Color::White).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::White)).count_ones() as i32;
-        let pawns_around_black_king = (KING_MOVES[board.get_king_sq(Color::Black).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::Black)).count_ones() as i32;
+        let pawns_around_white_king = (KING_MASKS[board.get_king_sq(Color::White).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::White)).count_ones() as i32;
+        let pawns_around_black_king = (KING_MASKS[board.get_king_sq(Color::Black).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::Black)).count_ones() as i32;
 
         self.eval_king_safety = (pawns_around_white_king - pawns_around_black_king)*PAWN_AROUND_KING;
         self.eval += self.eval_king_safety

@@ -1,4 +1,4 @@
-// keine Ahnung was das ist
+// initial
 Time passed since start: 0ms, depth: 0, line: Eval: 0, , nodes: 2
 Time passed since start: 0ms, depth: 1, line: Eval: 18, b1c3 , nodes: 41
 Time passed since start: 0ms, depth: 2, line: Eval: 0, b1c3 b8c6 , nodes: 263
