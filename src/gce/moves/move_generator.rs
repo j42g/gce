@@ -209,7 +209,7 @@ impl MoveGenerator {
         }
     }
 
-    #[inline(never)]
+    #[inline(always)]
     fn generate_bishop_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut bishops = board.get_color_piecetype_pieces(PieceType::Bishop, side_to_move);
         let blockers = board.get_all_pieces();
