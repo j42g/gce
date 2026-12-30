@@ -2,7 +2,7 @@ use std::cmp::min;
 
 use crate::gce::board::types::*;
 use crate::gce::eval::evaluator::*;
-use crate::gce::moves::move_generator::{BISHOP_MASKS, KING_MOVES, KNIGHT_MOVES, ROOK_MASKS};
+use crate::gce::moves::attacks::{BISHOP_ATTACK_MASKS, KING_MASKS, KNIGHT_MASKS, ROOK_ATTACK_MASKS};
 
 
 #[derive(Clone)]
@@ -88,7 +88,7 @@ impl Position {
 
         let has_turn = Color::White;
         let castling_rights = CastlingRights::NoCastling;
-        let en_passant = Square::None;
+        let en_passant = Square::NONE;
         let fifty_move_rule = 0;
         let ply = 0;
         let in_check = false;
@@ -151,7 +151,7 @@ impl Position {
          */
         let mut hashed_ep_last_move = false;
         let en_passant = if *split_fen.get(3).unwrap() == "-" { 
-            Square::None
+            Square::NONE
         } else {
             let en_passant_sq = Square::from_string(split_fen.get(3).unwrap().to_string());
             let mut should_hash_en_passant = false;
@@ -219,11 +219,13 @@ impl Position {
         let undo_move_info = UndoMoveInfo::create(self.castling_rights, self.en_passant, cmove, captured_piece, self.fifty_move_rule, self.in_check, self.ep_hashed, self.eval);
         self.position_history.push(self.hash);
 
+        debug_assert!(captured_piece.piecetype() != PieceType::King);
+
         if self.ep_hashed {
             self.hash ^= zobrist::en_passant(self.en_passant.get_file());
             self.ep_hashed = false;
         }
-        self.en_passant = Square::None;
+        self.en_passant = Square::NONE;
 
         match move_type {
             MoveType::Normal => {
@@ -462,12 +464,12 @@ impl Position {
         }
 
         // kings
-        if KING_MOVES[sq.index()] & self.get_color_piecetype_pieces(PieceType::King, attacking_side) != BitBoard::ZERO {
+        if KING_MASKS[sq.index()] & self.get_color_piecetype_pieces(PieceType::King, attacking_side) != BitBoard::ZERO {
             return true;
         }
 
         // knights
-        if KNIGHT_MOVES[sq.index()] & self.get_color_piecetype_pieces(PieceType::Knight, attacking_side) != BitBoard::ZERO {
+        if KNIGHT_MASKS[sq.index()] & self.get_color_piecetype_pieces(PieceType::Knight, attacking_side) != BitBoard::ZERO {
             return true;
         }
 
@@ -484,7 +486,7 @@ impl Position {
         // straights
         // lazy check first
         let straight_attackers = self.get_color_piecetype_pieces(PieceType::Rook, attacking_side) | self.get_color_piecetype_pieces(PieceType::Queen, attacking_side);
-        if straight_attackers & ROOK_MASKS[sq.index()] != BitBoard::ZERO {
+        if straight_attackers & ROOK_ATTACK_MASKS[sq.index()] != BitBoard::ZERO {
             let mut curr_pos_i8;
             for direction in Direction::DIRECTIONS_ROOK {
                 curr_pos_i8 = sq.to_i8();
@@ -507,7 +509,7 @@ impl Position {
         // diagonals
         // lazy check first
         let diagonal_attackers = self.get_color_piecetype_pieces(PieceType::Bishop, attacking_side) | self.get_color_piecetype_pieces(PieceType::Queen, attacking_side);
-        if diagonal_attackers & BISHOP_MASKS[sq.index()] != BitBoard::ZERO {
+        if diagonal_attackers & BISHOP_ATTACK_MASKS[sq.index()] != BitBoard::ZERO {
             let mut curr_pos_i8;
             for direction in Direction::DIRECTIONS_BISHOP {
                 curr_pos_i8 = sq.to_i8();
@@ -712,7 +714,7 @@ impl Position {
         // castling rights
         fen += &CastlingRights::to_fen(self.castling_rights);
         // en passant
-        if self.en_passant == Square::None {
+        if self.en_passant == Square::NONE {
             fen += " -"
         } else {
             fen += " ";

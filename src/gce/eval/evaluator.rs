@@ -1,10 +1,8 @@
-
-use std::ops::Shl;
-
 use crate::gce::board::types::*;
 use crate::gce::eval::eval_consts::*;
 use crate::gce::board::position::*;
 use crate::gce::moves::move_generator::*;
+use crate::gce::moves::attacks::*;
 
 pub const AFFECTED_FILE_PAWN_MASK: [BitBoard; 8] = {
     let mut bbs = [BitBoard::ZERO; 8];
@@ -141,8 +139,8 @@ impl Evaluator {
         self.eval -= self.eval_king_safety;
         self.eval_king_safety = 0;
 
-        let pawns_around_white_king = (KING_MOVES[board.get_king_sq(Color::White).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::White)).count_ones() as i32;
-        let pawns_around_black_king = (KING_MOVES[board.get_king_sq(Color::Black).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::Black)).count_ones() as i32;
+        let pawns_around_white_king = (KING_MASKS[board.get_king_sq(Color::White).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::White)).count_ones() as i32;
+        let pawns_around_black_king = (KING_MASKS[board.get_king_sq(Color::Black).index()] & board.get_color_piecetype_pieces(PieceType::Pawn, Color::Black)).count_ones() as i32;
 
         self.eval_king_safety = (pawns_around_white_king - pawns_around_black_king)*PAWN_AROUND_KING;
         self.eval += self.eval_king_safety

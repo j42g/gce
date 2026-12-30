@@ -129,7 +129,8 @@ impl<'a> Searcher<'a> {
         let mut best_value = -INF;
         let mut best_variation = VARIATION_EVAL_NONE;
  
-        self.move_generator.generate_all_moves(self.board, self.move_list, self.index); 
+        let targets = !self.board.get_color_pieces(self.board.side_to_move());
+        self.move_generator.generate_all_moves(self.board, self.move_list, self.index, targets);
 
         // move sorting
         let first_move = if curr_depth == 0 { // tt move TODO: Do not generate moves, first try the TT move.
@@ -242,7 +243,8 @@ impl<'a> Searcher<'a> {
             }
         }
         
-        self.move_generator.generate_all_moves(self.board, self.move_list, self.index);
+        let targets = !self.board.get_color_pieces(self.board.side_to_move());
+        self.move_generator.generate_all_moves(self.board, self.move_list, self.index, targets);
         self.sort_moves(start_index, *self.index);
         for i in start_index..*self.index {
             let cmove = self.move_list[i];
@@ -303,7 +305,7 @@ impl<'a> Searcher<'a> {
         let captured = board.at_sq(to_sq);
         let capturer = board.at_sq(from_sq);
         if captured != Piece::NoPiece {
-            (PIECE_EVAL_UNBAISED[captured as usize] << 4) - PIECE_EVAL_UNBAISED[capturer as usize]
+            (PIECE_EVAL_UNBAISED[captured.index()] << 4) - PIECE_EVAL_UNBAISED[capturer.index()]
         } else {
             history.get(board.side_to_move(), from_sq, to_sq) as i32
         }

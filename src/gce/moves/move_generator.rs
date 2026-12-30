@@ -1,133 +1,8 @@
 use crate::gce::board::position::*;
 use crate::gce::board::types::*;
 use crate::gce::board::types::Square as Sq;
+use crate::gce::moves::attacks::*;
 
-pub(crate) static KNIGHT_MOVES: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let offsets = [ (2, 1), (2, -1), (-2, 1), (-2, -1), (1, 2), (-1, 2), (1, -2), (-1, -2) ];
-
-    let mut sq_idx = 0;
-    while sq_idx < 64 {
-        let orig_sq = Square::from_u8(sq_idx);
-        let mut offset_idx = 0;
-        while offset_idx < 8 {
-            let dir= offsets[offset_idx];
-
-            let n_file = dir.0 + orig_sq.get_file() as i8;
-            let n_rank = dir.1 + orig_sq.get_rank() as i8;
-
-            if 0 <= n_file && n_file < 8 && 0 <= n_rank && n_rank < 8  {
-                bbs[sq_idx as usize].bitor_assign_c(BitBoard::from_sq(Square::from_i8(n_file + (n_rank << 3))));
-            }
-            offset_idx += 1;
-        }
-        sq_idx += 1;
-    }
-    bbs
-};
-
-pub(crate) static KING_MOVES: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        let orig_sq = Square::from_u8(i);
-        let mut x = -1;
-        while x <= 1 {
-            let mut y = -1;
-            while y <= 1 {
-                let n_file = x + orig_sq.get_file() as i8;
-                let n_rank = y + orig_sq.get_rank() as i8;
-                if 0 <= n_file && n_file < 8 && 0 <= n_rank && n_rank < 8  {
-                    bbs[i as usize].bitor_assign_c(BitBoard::from_sq(Square::from_i8(n_file + (n_rank << 3))));
-                }
-                y += 1;
-            }
-            x += 1;
-        }
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static FILE_MASKS: [BitBoard; 8] = {
-    let mut bbs = [BitBoard::ZERO; 8];
-
-    let initial = 0x0101010101010101;
-
-    let mut i = 0;
-    while i < 8 {
-        bbs[i] = BitBoard::new(initial << i);
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static RANK_MASKS: [BitBoard; 8] = {
-    let mut bbs = [BitBoard::ZERO; 8];
-
-    let initial = 0xff;
-
-    let mut i = 0;
-    while i < 8 {
-        bbs[i] = BitBoard::new(initial << (i << 3));
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static ROOK_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        let file = i & 7;
-        let rank = i >> 3;
-        bbs[i] = FILE_MASKS[file].bitor_c(RANK_MASKS[rank]);
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static BISHOP_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        let mut j = 0;
-        while j < 4 {
-            let direction = Direction::DIRECTIONS_BISHOP[j] as i8;
-            let mut curr_pos_i8 = i as i8;
-            bbs[i].bitor_assign_c(BitBoard::from_sq(Square::from_i8(curr_pos_i8)));
-            loop {
-                if ((direction == Direction::NorthEast as i8  || direction == Direction::NorthWest as i8) && curr_pos_i8 > 55)  // edge of board testing
-                    || ((direction == Direction::NorthEast as i8  || direction == Direction::SouthEast as i8) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                    || ((direction == Direction::SouthEast as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 < 8)
-                    || ((direction == Direction::NorthWest as i8  || direction == Direction::SouthWest as i8) && curr_pos_i8 & 0x7 == 0) {
-                    break;
-                } 
-                curr_pos_i8 += direction as i8;
-                let dest_sq = Square::from_i8(curr_pos_i8);
-                bbs[i].bitor_assign_c(BitBoard::from_sq(dest_sq));
-            }
-            j += 1;
-        }
-        i += 1;
-    }
-    bbs
-};
-
-pub(crate) static QUEEN_MASKS: [BitBoard; 64] = {
-    let mut bbs = [BitBoard::ZERO; 64];
-
-    let mut i = 0;
-    while i < 64 {
-        bbs[i] = ROOK_MASKS[i].bitor_c(BISHOP_MASKS[i]);
-        i += 1;
-    }
-    bbs
-};
 
 pub struct MoveGenerator {
 }
@@ -135,16 +10,14 @@ pub struct MoveGenerator {
 impl MoveGenerator {
 
     pub fn new() -> MoveGenerator {
-
-        MoveGenerator{
-        }
+        MoveGenerator { }
     }
 
     // generate all moves from from_sq to set bits in to_bb
+    #[inline(always)]
     fn generate_moves(from_sq: Sq, mut to_bb: BitBoard, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
         while to_bb != BitBoard::ZERO {
             let to_sq = to_bb.pop_lsb();
-
             move_list[*index] = Move::make_move(from_sq, to_sq);
             *index += 1;
         }
@@ -152,7 +25,7 @@ impl MoveGenerator {
 
     fn generate_king_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
         let king_sq = board.get_king_sq(side_to_move);
-        let to_bb = KING_MOVES[king_sq.index()] & !board.get_color_pieces(side_to_move);
+        let to_bb = KING_MASKS[king_sq.index()] & !board.get_color_pieces(side_to_move);
         MoveGenerator::generate_moves(king_sq, to_bb, move_list, index);
     }
 
@@ -281,7 +154,7 @@ impl MoveGenerator {
         }
 
         let ep_sq = board.get_ep_sq();
-        if ep_sq != Square::None { 
+        if ep_sq != Square::NONE { 
             if ep_sq.get_file() != File::AFile { // right capture for white / left for black
                 pawn_dest = ep_sq.sub(direction).add(Direction::West); // pawn_dest acts as a origin here
                 if board.at_sq(pawn_dest).piecetype() == PieceType::Pawn {
@@ -317,114 +190,68 @@ impl MoveGenerator {
 
         while knights != BitBoard::ZERO {
             let from_sq = knights.pop_lsb();
-            let to_bb = KNIGHT_MOVES[from_sq.index()] & !board.get_color_pieces(side_to_move);
+            let to_bb = KNIGHT_MASKS[from_sq.index()] & !board.get_color_pieces(side_to_move);
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
     }
 
-    fn generate_rook_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    #[inline(always)]
+    fn generate_rook_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut rooks = board.get_color_piecetype_pieces(PieceType::Rook, side_to_move);
+        let blockers = board.get_all_pieces();
 
         while rooks != BitBoard::ZERO {
             let from_sq = rooks.pop_lsb();
-            let mut to_bb = BitBoard::ZERO;
-            for direction in Direction::DIRECTIONS_ROOK {
-                let mut curr_pos_i8 = from_sq.to_i8();
-                loop {
-                    if (direction == Direction::North && curr_pos_i8 > 55)  // edge of board testing
-                        || (direction == Direction::East && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                        || (direction == Direction::South && curr_pos_i8 < 8)
-                        || (direction == Direction::West && curr_pos_i8 & 0x7 == 0) {
-                        break;
-                    } 
-                    curr_pos_i8 += direction as i8;
-                    let dest_sq = Square::from_i8(curr_pos_i8);
-                    to_bb |= BitBoard::from_sq(dest_sq);
-                    if board.at_sq(dest_sq) != Piece::NoPiece {
-                        break;
-                    }
-                }
-            }
-            to_bb &= !board.get_color_pieces(side_to_move);
+
+            let to_bb = rook_attacks(from_sq, blockers) & targets;
+
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
     }
 
-    fn generate_bishop_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    #[inline(always)]
+    fn generate_bishop_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut bishops = board.get_color_piecetype_pieces(PieceType::Bishop, side_to_move);
+        let blockers = board.get_all_pieces();
 
         while bishops != BitBoard::ZERO {
             let from_sq = bishops.pop_lsb();
-            let mut to_bb = BitBoard::ZERO;
-            for direction in Direction::DIRECTIONS_BISHOP {
-                let mut curr_pos_i8 = from_sq.to_i8();
-                loop {
-                    if ((direction == Direction::NorthEast  || direction == Direction::NorthWest) && curr_pos_i8 > 55)  // edge of board testing
-                        || ((direction == Direction::NorthEast  || direction == Direction::SouthEast) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                        || ((direction == Direction::SouthEast  || direction == Direction::SouthWest) && curr_pos_i8 < 8)
-                        || ((direction == Direction::NorthWest  || direction == Direction::SouthWest) && curr_pos_i8 & 0x7 == 0) {
-                        break;
-                    } 
-                    curr_pos_i8 += direction as i8;
-                    let dest_sq = Square::from_i8(curr_pos_i8);
-                    to_bb |= BitBoard::from_sq(dest_sq);
-                    if board.at_sq(dest_sq) != Piece::NoPiece {
-                        break;
-                    }
-                }
-            }
-            to_bb &= !board.get_color_pieces(side_to_move);
+
+            let to_bb = bishop_attacks(from_sq, blockers) & targets;
+
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
     }
 
-    fn generate_queen_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    #[inline(always)]
+    fn generate_queen_moves(&mut self, board: &Position, side_to_move: Color, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let mut queens = board.get_color_piecetype_pieces(PieceType::Queen, side_to_move);
+        let blockers = board.get_all_pieces();
 
         while queens != BitBoard::ZERO {
             let from_sq = queens.pop_lsb();
-            let mut to_bb = BitBoard::ZERO;
-            for direction in Direction::DIRECTIONS_QUEEN {
-                let mut curr_pos_i8 = from_sq.to_i8();
-                loop {
-                    if (direction == Direction::North && curr_pos_i8 > 55)  // edge of board testing
-                        || (direction == Direction::East && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                        || (direction == Direction::South && curr_pos_i8 < 8)
-                        || (direction == Direction::West && curr_pos_i8 & 0x7 == 0)
-                        || ((direction == Direction::NorthEast  || direction == Direction::NorthWest) && curr_pos_i8 > 55)  // edge of board testing
-                        || ((direction == Direction::NorthEast  || direction == Direction::SouthEast) && curr_pos_i8 & 0x7 == 7) // acts as mod 8
-                        || ((direction == Direction::SouthEast  || direction == Direction::SouthWest) && curr_pos_i8 < 8)
-                        || ((direction == Direction::NorthWest  || direction == Direction::SouthWest) && curr_pos_i8 & 0x7 == 0) {
-                        break;
-                    } 
-                    curr_pos_i8 += direction as i8;
-                    let dest_sq = Square::from_i8(curr_pos_i8);
-                    to_bb |= BitBoard::from_sq(dest_sq);
-                    if board.at_sq(dest_sq) != Piece::NoPiece {
-                        break;
-                    }
-                }
-            }
-            to_bb &= !board.get_color_pieces(side_to_move);
+
+            let to_bb = queen_attacks(from_sq, blockers) & targets;
+
             MoveGenerator::generate_moves(from_sq, to_bb, move_list, index)
         }
         
     }
 
-    pub fn generate_all_moves(&mut self, board: &Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
+    pub fn generate_all_moves(&mut self, board: &Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize, targets: BitBoard) {
         let side_to_move = board.side_to_move();
         self.generate_pawn_moves(board, side_to_move, move_list, index);
         self.generate_knight_moves(board, side_to_move, move_list, index);
-        self.generate_bishop_moves(board, side_to_move, move_list, index);
-        self.generate_rook_moves(board, side_to_move, move_list, index);
-        self.generate_queen_moves(board, side_to_move, move_list, index);
+        self.generate_bishop_moves(board, side_to_move, move_list, index, targets);
+        self.generate_rook_moves(board, side_to_move, move_list, index, targets);
+        self.generate_queen_moves(board, side_to_move, move_list, index, targets);
         self.generate_king_moves(board, side_to_move, move_list, index);
         self.generate_castling_moves(board, side_to_move, move_list, index);
     }
 
     pub fn generate_legal_moves(&mut self, board: &mut Position, move_list: &mut [Move; MOVE_ARRAY_SIZE], index: &mut usize) {
         let start_index = *index;
-        self.generate_all_moves(board, move_list, index);
+        self.generate_all_moves(board, move_list, index, !board.get_color_pieces(board.side_to_move()));
         let mut write_index = start_index;
         let mut undo_move_info;
         for read_index in start_index..*index {
@@ -526,7 +353,9 @@ mod tests {
 
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_rook_moves(&mut position, Color::White, &mut move_list, &mut index);
+        let targets = !position.get_color_pieces(position.side_to_move());
+
+        movegen.generate_rook_moves(&mut position, Color::White, &mut move_list, &mut index, targets);
         /*for i in 0..index {
             println!("Move {}: {}", i, move_list[i].to_string());
         }*/
@@ -541,7 +370,9 @@ mod tests {
 
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_bishop_moves(&mut position, Color::White, &mut move_list, &mut index);
+        let targets = !position.get_color_pieces(position.side_to_move());
+
+        movegen.generate_bishop_moves(&mut position, Color::White, &mut move_list, &mut index, targets);
         /*for i in 0..index {
             println!("Move {}: {}", i, move_list[i].to_string());
         }*/
@@ -674,7 +505,9 @@ mod tests {
         let mut index: usize = 0;
         let mut movegen = MoveGenerator::new();
 
-        movegen.generate_queen_moves(&mut board, Color::Black, &mut move_list, &mut index);
+        let targets = !board.get_color_pieces(board.side_to_move());
+
+        movegen.generate_queen_moves(&mut board, Color::Black, &mut move_list, &mut index, targets);
 
     }
 

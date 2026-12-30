@@ -301,128 +301,132 @@ impl Rank {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-pub struct Square(u8);
+pub struct Square {
+    sq: u8
+}
 
 // Encoded as numbers starting from A1 to H8. Note that NONE is needed for En Passant, but this should never index into the board of course.
 impl Square {
-    pub const None: Self = Self(64);
+    pub const NONE: Self = Square::from_u8(64);
 
-    pub const A1: Self = Self(0);
-    pub const B1: Self = Self(1);
-    pub const C1: Self = Self(2);
-    pub const D1: Self = Self(3);
-    pub const E1: Self = Self(4);
-    pub const F1: Self = Self(5);
-    pub const G1: Self = Self(6);
-    pub const H1: Self = Self(7);
+    pub const A1: Self = Square::from_u8(0);
+    pub const B1: Self = Square::from_u8(1);
+    pub const C1: Self = Square::from_u8(2);
+    pub const D1: Self = Square::from_u8(3);
+    pub const E1: Self = Square::from_u8(4);
+    pub const F1: Self = Square::from_u8(5);
+    pub const G1: Self = Square::from_u8(6);
+    pub const H1: Self = Square::from_u8(7);
 
-    pub const A2: Self = Self(8);
-    pub const B2: Self = Self(9);
-    pub const C2: Self = Self(10);
-    pub const D2: Self = Self(11);
-    pub const E2: Self = Self(12);
-    pub const F2: Self = Self(13);
-    pub const G2: Self = Self(14);
-    pub const H2: Self = Self(15);
+    pub const A2: Self = Square::from_u8(8);
+    pub const B2: Self = Square::from_u8(9);
+    pub const C2: Self = Square::from_u8(10);
+    pub const D2: Self = Square::from_u8(11);
+    pub const E2: Self = Square::from_u8(12);
+    pub const F2: Self = Square::from_u8(13);
+    pub const G2: Self = Square::from_u8(14);
+    pub const H2: Self = Square::from_u8(15);
 
-    pub const A3: Self = Self(16);
-    pub const B3: Self = Self(17);
-    pub const C3: Self = Self(18);
-    pub const D3: Self = Self(19);
-    pub const E3: Self = Self(20);
-    pub const F3: Self = Self(21);
-    pub const G3: Self = Self(22);
-    pub const H3: Self = Self(23);
+    pub const A3: Self = Square::from_u8(16);
+    pub const B3: Self = Square::from_u8(17);
+    pub const C3: Self = Square::from_u8(18);
+    pub const D3: Self = Square::from_u8(19);
+    pub const E3: Self = Square::from_u8(20);
+    pub const F3: Self = Square::from_u8(21);
+    pub const G3: Self = Square::from_u8(22);
+    pub const H3: Self = Square::from_u8(23);
 
-    pub const A4: Self = Self(24);
-    pub const B4: Self = Self(25);
-    pub const C4: Self = Self(26);
-    pub const D4: Self = Self(27);
-    pub const E4: Self = Self(28);
-    pub const F4: Self = Self(29);
-    pub const G4: Self = Self(30);
-    pub const H4: Self = Self(31);
+    pub const A4: Self = Square::from_u8(24);
+    pub const B4: Self = Square::from_u8(25);
+    pub const C4: Self = Square::from_u8(26);
+    pub const D4: Self = Square::from_u8(27);
+    pub const E4: Self = Square::from_u8(28);
+    pub const F4: Self = Square::from_u8(29);
+    pub const G4: Self = Square::from_u8(30);
+    pub const H4: Self = Square::from_u8(31);
 
-    pub const A5: Self = Self(32);
-    pub const B5: Self = Self(33);
-    pub const C5: Self = Self(34);
-    pub const D5: Self = Self(35);
-    pub const E5: Self = Self(36);
-    pub const F5: Self = Self(37);
-    pub const G5: Self = Self(38);
-    pub const H5: Self = Self(39);
+    pub const A5: Self = Square::from_u8(32);
+    pub const B5: Self = Square::from_u8(33);
+    pub const C5: Self = Square::from_u8(34);
+    pub const D5: Self = Square::from_u8(35);
+    pub const E5: Self = Square::from_u8(36);
+    pub const F5: Self = Square::from_u8(37);
+    pub const G5: Self = Square::from_u8(38);
+    pub const H5: Self = Square::from_u8(39);
 
-    pub const A6: Self = Self(40);
-    pub const B6: Self = Self(41);
-    pub const C6: Self = Self(42);
-    pub const D6: Self = Self(43);
-    pub const E6: Self = Self(44);
-    pub const F6: Self = Self(45);
-    pub const G6: Self = Self(46);
-    pub const H6: Self = Self(47);
+    pub const A6: Self = Square::from_u8(40);
+    pub const B6: Self = Square::from_u8(41);
+    pub const C6: Self = Square::from_u8(42);
+    pub const D6: Self = Square::from_u8(43);
+    pub const E6: Self = Square::from_u8(44);
+    pub const F6: Self = Square::from_u8(45);
+    pub const G6: Self = Square::from_u8(46);
+    pub const H6: Self = Square::from_u8(47);
 
-    pub const A7: Self = Self(48);
-    pub const B7: Self = Self(49);
-    pub const C7: Self = Self(50);
-    pub const D7: Self = Self(51);
-    pub const E7: Self = Self(52);
-    pub const F7: Self = Self(53);
-    pub const G7: Self = Self(54);
-    pub const H7: Self = Self(55);
+    pub const A7: Self = Square::from_u8(48);
+    pub const B7: Self = Square::from_u8(49);
+    pub const C7: Self = Square::from_u8(50);
+    pub const D7: Self = Square::from_u8(51);
+    pub const E7: Self = Square::from_u8(52);
+    pub const F7: Self = Square::from_u8(53);
+    pub const G7: Self = Square::from_u8(54);
+    pub const H7: Self = Square::from_u8(55);
 
-    pub const A8: Self = Self(56);
-    pub const B8: Self = Self(57);
-    pub const C8: Self = Self(58);
-    pub const D8: Self = Self(59);
-    pub const E8: Self = Self(60);
-    pub const F8: Self = Self(61);
-    pub const G8: Self = Self(62);
-    pub const H8: Self = Self(63);
+    pub const A8: Self = Square::from_u8(56);
+    pub const B8: Self = Square::from_u8(57);
+    pub const C8: Self = Square::from_u8(58);
+    pub const D8: Self = Square::from_u8(59);
+    pub const E8: Self = Square::from_u8(60);
+    pub const F8: Self = Square::from_u8(61);
+    pub const G8: Self = Square::from_u8(62);
+    pub const H8: Self = Square::from_u8(63);
 
     pub const fn from_u8(sq: u8) -> Square {
-        Square(sq)
+        Square { sq }
     }
 
     pub const fn to_u8(self) -> u8 {
-        self.0
+        self.sq
     }
 
-    pub const fn from_i8(sq: i8) -> Square {
-        Square(sq as u8)
+    pub const fn from_i8(sq_i8: i8) -> Square {
+        let sq = sq_i8 as u8;
+        Square { sq }
     }
 
     pub const fn to_i8(self) -> i8 {
-        self.0 as i8
+        self.sq as i8
     }
 
     pub const fn index(self) -> usize {
-        self.0 as usize
+        self.sq as usize
     }
 
     pub const fn get_file(self) -> File {
-        File::from_u8(self.0 & 7) // acts as mod 8
+        File::from_u8(self.sq & 7) // acts as mod 8
     }
 
     pub const fn get_rank(self) -> Rank {
-        Rank::from_u8(self.0 >> 3)
+        Rank::from_u8(self.sq >> 3)
     }
 
     pub const fn get_file_rank(self) -> (File, Rank) {
-        (File::from_u8(self.0 & 7), Rank::from_u8(self.0 >> 3))
+        (File::from_u8(self.sq & 7), Rank::from_u8(self.sq >> 3))
     }
 
     pub const fn add(self, dir: Direction) -> Square {
-        Square::from_u8((self.0 as i8 + dir as i8) as u8)
+        Square::from_u8((self.sq as i8 + dir as i8) as u8)
     }
 
     pub const fn sub(self, dir: Direction) -> Square {
-        Square::from_u8((self.0 as i8 - dir as i8) as u8)
+        Square::from_u8((self.sq as i8 - dir as i8) as u8)
     }
 
     pub fn from_string(sq: String) -> Square { // sq soll sowas wie e3 sein, also "file""rank"
         let file = File::from_string(sq.chars().nth(0).unwrap().to_string());
         let rank = Rank::from_string(sq.chars().nth(1).unwrap().to_string());
-        Square((file as u8) + ((rank as u8) << 3))
+        let sq = (file as u8) + ((rank as u8) << 3);
+        Square { sq }
     }
 
     pub fn to_string(self) -> String {
@@ -441,10 +445,10 @@ impl Move {
 
     pub const NONE: Move = Move(0);
 
-    pub const WHITE_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::G1.0 as u16));
-    pub const WHITE_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E1.0 as u16) << 6) | (Square::C1.0 as u16));
-    pub const BLACK_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::G8.0 as u16));
-    pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.0 as u16) << 6) | (Square::C8.0 as u16));
+    pub const WHITE_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E1.sq as u16) << 6) | (Square::G1.sq as u16));
+    pub const WHITE_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E1.sq as u16) << 6) | (Square::C1.sq as u16));
+    pub const BLACK_KINGSIDE_CASTLE:  Move = Move((MoveType::Castling as u16) | ((Square::E8.sq as u16) << 6) | (Square::G8.sq as u16));
+    pub const BLACK_QUEENSIDE_CASTLE: Move = Move((MoveType::Castling as u16) | ((Square::E8.sq as u16) << 6) | (Square::C8.sq as u16));
 
     pub fn from_string(board: &mut Position, move_string: String) -> Move {
         let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
@@ -472,22 +476,22 @@ impl Move {
 
     #[inline(always)]
     pub fn make_move(from_sq: Square, to_sq: Square) -> Move {
-        Move( ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( ((from_sq.sq as u16) << 6) | (to_sq.sq as u16) )
     }
 
     #[inline(always)]
     pub fn make_move_promotion(from_sq: Square, to_sq: Square, piecetype: PieceType) -> Move {
-        Move( (MoveType::Promotion as u16) | ((piecetype as u16 - 2) << 12) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::Promotion as u16) | ((piecetype as u16 - 2) << 12) | ((from_sq.sq as u16) << 6) | (to_sq.sq as u16) )
     }
 
     #[inline(always)]
     pub fn make_move_enpassant(from_sq: Square, to_sq: Square) -> Move {
-        Move( (MoveType::EnPassant as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::EnPassant as u16) | ((from_sq.sq as u16) << 6) | (to_sq.sq as u16) )
     }
 
     #[inline(always)]
     pub fn make_move_castling(from_sq: Square, to_sq: Square) -> Move {
-        Move( (MoveType::Castling as u16) | ((from_sq.0 as u16) << 6) | (to_sq.0 as u16) )
+        Move( (MoveType::Castling as u16) | ((from_sq.sq as u16) << 6) | (to_sq.sq as u16) )
     }
 
     #[inline(always)]
@@ -497,12 +501,14 @@ impl Move {
 
     #[inline(always)]
     pub fn from_sq(self) -> Square {
-        Square(((self.0 >> 6) & 0x3F) as u8 )
+        let sq = ((self.0 >> 6) & 0x3F) as u8;
+        Square { sq }
     }
 
     #[inline(always)]
     pub fn to_sq(self) -> Square {
-        Square((self.0 & 0x3F) as u8)
+        let sq = (self.0 & 0x3F) as u8;
+        Square { sq }
     }
 
     #[inline(always)]
@@ -948,8 +954,13 @@ impl BitBoard {
         BitBoard { bb }
     }
 
+    pub const fn get_bb(self) -> u64 {
+        self.bb
+    }
+
     pub const fn from_sq(sq: Square) -> BitBoard {
-        BitBoard::new(1 << sq.to_u8())
+        let bb = 1 << sq.to_u8();
+        BitBoard { bb }
     }
 
     pub const fn lsb(self) -> Square {
@@ -966,8 +977,45 @@ impl BitBoard {
         sq
     }
 
+    pub const fn lsb_bb(self) -> BitBoard {
+        debug_assert!(self.bb != 0);
+
+        let bb = self.bb.isolate_lowest_one();
+        BitBoard { bb }
+    }
+
+    pub const fn pop_lsb_bb(&mut self) -> BitBoard {
+        debug_assert!(self.bb != 0);
+
+        let sq = self.lsb_bb();
+        self.bb &= self.bb - 1;
+        sq
+    }
+
     pub const fn count_ones(self) -> u32 {
         self.bb.count_ones()
+    }
+
+    pub const fn reverse_bits(self) -> BitBoard {
+        let bb = self.bb.reverse_bits();
+        BitBoard { bb }
+    }
+
+    pub const fn reverse_single_bit(self) -> BitBoard {
+        debug_assert!(self.bb.count_ones() == 1);
+        
+        let bb = 1u64 << (63 - self.lsb().index());
+        BitBoard { bb }
+    }
+
+    pub const fn swap_bytes(self) -> BitBoard {
+        let bb = self.bb.swap_bytes();
+        BitBoard { bb }
+    }
+
+    pub const fn wrapping_sub(self, rhs: BitBoard) -> BitBoard {
+        let bb = self.bb.wrapping_sub(rhs.bb);
+        BitBoard { bb }
     }
 }
 
@@ -1089,6 +1137,24 @@ impl std::ops::Shr for BitBoard {
     fn shr(self, rhs: BitBoard) -> Self::Output {
         let bb = self.bb >> rhs.bb;
         BitBoard {bb}
+    }
+}
+
+impl std::ops::Add for BitBoard {
+    type Output = BitBoard;
+
+    fn add(self, rhs: Self) -> Self {
+        let bb = self.bb + rhs.bb;
+        BitBoard { bb }
+    }
+}
+
+impl std::ops::Sub for BitBoard {
+    type Output = BitBoard;
+
+    fn sub(self, rhs: Self) -> Self {
+        let bb = self.bb - rhs.bb;
+        BitBoard { bb }
     }
 }
 
