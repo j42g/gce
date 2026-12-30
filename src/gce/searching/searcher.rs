@@ -303,7 +303,7 @@ impl<'a> Searcher<'a> {
         let captured = board.at_sq(to_sq);
         let capturer = board.at_sq(from_sq);
         if captured != Piece::NoPiece {
-            (PIECE_EVAL_UNBAISED[captured as usize] << 4) - PIECE_EVAL_UNBAISED[capturer as usize]
+            (PIECE_EVAL_UNBAISED[captured.index()] << 4) - PIECE_EVAL_UNBAISED[capturer.index()]
         } else {
             history.get(board.side_to_move(), from_sq, to_sq) as i32
         }
