@@ -42,9 +42,10 @@ fn main() { // rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1
 }
 
 fn eval() {
-    // let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34"); // no idea
-    let mut board = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"); // startpos
+    //let mut board = Position::from_fen("4nr2/p3P1kp/1p4p1/2p2p2/5P2/8/PP4PP/3R2K1 b - - 0 34"); // no idea
+    //let mut board = Position::from_fen("rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1"); // startpos
     //let mut board = Position::from_fen("r2qr1k1/5pp1/1b5p/8/2Q5/4B2P/5PP1/R3R1K1 w - - 0 23"); // open with many sliding pieces
+    let mut board = Position::from_fen("6R1/8/8/4k3/8/8/8/6K1 b - - 0 8");
     let mut move_list: [Move; MOVE_ARRAY_SIZE] = [Move::NONE; MOVE_ARRAY_SIZE];
     let mut index: usize = 0;
 
@@ -216,10 +217,10 @@ pub fn uci() {
                 let mut black_ms = 60000;
                 if let Some(wtime) = commands.next()  {
                     if wtime == "wtime" {
-                        white_ms = commands.next().unwrap().parse().unwrap();
+                        white_ms = commands.next().unwrap().parse::<i32>().unwrap();
                         if let Some(wtime) = commands.next()  {
                             if wtime == "btime" {
-                                black_ms = commands.next().unwrap().parse().unwrap();
+                                black_ms = commands.next().unwrap().parse::<i32>().unwrap();
                             }
                         }
                     }
@@ -232,7 +233,11 @@ pub fn uci() {
                 let stop_arc = Arc::new(stop);
                 let stop_arc_search = Arc::clone(&stop_arc);
 
-                let time = if board.side_to_move() == Color::White {white_ms} else {black_ms};
+                let time = if board.side_to_move() == Color::White {
+                    if white_ms > 0 { white_ms as u32 } else { 60000 }
+                } else {
+                    if black_ms > 0 { black_ms as u32 } else { 60000 }
+                };
                 let handle = thread::spawn(move || {
                     let mut seacher = Searcher::new(&mut nboard, &mut move_list, &mut index, stop_arc_search);
                     let result = seacher.search(0, 100, time);

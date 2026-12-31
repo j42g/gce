@@ -208,6 +208,8 @@ impl Position {
         self.board.piece_count[piece_idx] += 1;
 
         self.hash ^= zobrist::add_piece(sq, piece);
+
+        self.eval.init_add_piece(&self.board, piece, sq);
     }
 
     pub fn do_move(&mut self, cmove: Move) -> UndoMoveInfo { // must be a pseudo legal move

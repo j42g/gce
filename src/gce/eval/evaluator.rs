@@ -42,30 +42,55 @@ pub const PASSED_PAWN_MASK: [[BitBoard; 64]; 2] = {
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Evaluator {
     eval: i32,
-    endgame_weight: f64,
     eval_pawn_structure: i32,
     eval_king_safety: i32,
+    endgame_weight: i32, // note that this counts down, starting from 24
+    endgame_eval: i32,
 }
 
 impl Evaluator {
     pub fn new() -> Evaluator {
         let eval = 0;
-        let endgame_weight = 0f64;
         let eval_pawn_structure = 0;
         let eval_king_safety = 0;
+        
+        let endgame_weight = 0;
+        let endgame_eval = 0;
 
         Evaluator {
             eval,
-            endgame_weight,
             eval_pawn_structure,
             eval_king_safety,
+            endgame_weight,
+            endgame_eval
+        }
+    }
+
+    pub fn init_add_piece(&mut self, board: &Board, piece: Piece, sq: Square) { // ONLY call when setting up position
+        self.eval += PIECE_EVAL[piece.index()] + POSITIONAL_VALUES[piece.index()][sq.index()];
+        self.endgame_weight += ENGAME_WEIGHTS[piece.index()];
+        match piece.piecetype() {
+            PieceType::Pawn => {
+                self.endgame_eval += PAWN_ENDGAME_POS_VALUE[piece.color().index()][sq.index()];
+            }
+            PieceType::Bishop => {
+                if board.get_piece_count(piece) == 2 {
+                    self.eval += SIDED_BISHOP_PAIR_BONUS[piece.color().index()];
+                }
+            }
+            PieceType::King => {
+                self.endgame_eval += KING_ENDGAME_POS_VALUE[piece.color().index()][sq.index()];
+            }
+            _ => {}
         }
     }
 
     pub fn add_piece(&mut self, board: &Board, piece: Piece, sq: Square) {
         self.eval += PIECE_EVAL[piece.index()] + POSITIONAL_VALUES[piece.index()][sq.index()];
+        self.endgame_weight += ENGAME_WEIGHTS[piece.index()];
         match piece.piecetype() {
             PieceType::Pawn => {
+                self.endgame_eval += PAWN_ENDGAME_POS_VALUE[piece.color().index()][sq.index()];
                 self.update_pawn_structure(board);
                 self.update_king_safety(board);
             }
@@ -80,14 +105,17 @@ impl Evaluator {
 
     pub fn remove_piece(&mut self, board: &Board, piece: Piece, sq: Square) {
         self.eval -= PIECE_EVAL[piece.index()] + POSITIONAL_VALUES[piece.index()][sq.index()];
+        self.endgame_weight -= ENGAME_WEIGHTS[piece.index()];
         match piece.piecetype() {
-            PieceType::Pawn => self.update_pawn_structure(board),
+            PieceType::Pawn => {
+                self.endgame_eval -= PAWN_ENDGAME_POS_VALUE[piece.color().index()][sq.index()];
+                self.update_pawn_structure(board)
+            }
             PieceType::Bishop => {
                 if board.get_piece_count(piece) == 1 {
                     self.eval -= BISHOP_PAIR_BONUS
                 }
-            },
-            PieceType::King => self.update_king_safety(board),
+            }
             _ => {}
         }
     }
@@ -96,9 +124,13 @@ impl Evaluator {
         self.eval -= POSITIONAL_VALUES[piece.index()][from_sq.index()];
         self.eval += POSITIONAL_VALUES[piece.index()][to_sq.index()];
         if piece.piecetype() == PieceType::Pawn {
+            self.endgame_eval -= PAWN_ENDGAME_POS_VALUE[piece.color().index()][from_sq.index()];
+            self.endgame_eval += PAWN_ENDGAME_POS_VALUE[piece.color().index()][to_sq.index()];
             self.update_pawn_structure(board);
             self.update_king_safety(board);
         } else if piece.piecetype() == PieceType::King {
+            self.endgame_eval -= KING_ENDGAME_POS_VALUE[piece.color().index()][from_sq.index()];
+            self.endgame_eval += KING_ENDGAME_POS_VALUE[piece.color().index()][to_sq.index()];
             self.update_king_safety(board);
         }
     }
@@ -191,6 +223,6 @@ impl Evaluator {
     }
 
     pub fn get_eval(&self) -> i32 {
-        self.eval
+        self.eval + self.endgame_eval
     }
 }

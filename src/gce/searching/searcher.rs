@@ -84,7 +84,7 @@ impl<'a> Searcher<'a> {
         if tt_entry.get_hash() == board_hash {
             let tt_eval = tt_entry.get_eval();
             let tt_searched_depth = tt_entry.get_searched_depth();
-            if self.max_depth - curr_depth <= tt_searched_depth { // can be used directly
+            if self.max_depth <= tt_searched_depth + curr_depth{ // can be used directly
                 match tt_entry.get_nodetype() {
                     NodeType::Exact => return VariationEval::new(vec![tt_entry.get_best()], tt_eval),
                     NodeType::UpperBound => beta = beta.min(tt_eval),

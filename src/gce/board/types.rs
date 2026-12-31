@@ -1264,7 +1264,7 @@ pub struct History {
 
 impl History {
 
-    pub const MAX: i16 = 16_384;
+    pub const MAX: i16 = 16384;
     pub const MIN: i16 = -History::MAX;
 
     pub fn new() -> History {
@@ -1279,7 +1279,9 @@ impl History {
         let from_idx = from_sq.index();
         let to_idx = to_sq.index();
 
-        self.history[color_idx][from_idx][to_idx] += clamped_bonus - (self.history[color_idx][from_idx][to_idx]  * clamped_bonus.abs()) / History::MAX;
+        let result = clamped_bonus as i64 - (self.history[color_idx][from_idx][to_idx] as i64 * clamped_bonus.abs() as i64) / (History::MAX as i64);
+
+        self.history[color_idx][from_idx][to_idx] += result as i16;
     }
 
     #[inline(always)]
